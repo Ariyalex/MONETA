@@ -25,7 +25,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **Lokasi Binary & Config** | `C:\moneta-monitoring\` *(template config: [`./windows-native/`](./windows-native/))* | [`../docker-compose.yml`](../docker-compose.yml) & [`../monitoring/`](../monitoring/) |
 | **Alamat Blackbox di `prometheus.yml`** | `127.0.0.1:9115` | `blackbox:9115` |
-| **Manajemen Target** | `file_sd_configs` menunjuk ke `C:/zakiatha/capstone/monitoring/targets/` (`http.json`, `icmp.json`, refresh `15s`) | `file_sd_configs` di `../monitoring/targets/` (`http.json`, `icmp.json`, refresh `30s`) |
+| **Manajemen Target** | `file_sd_configs` menunjuk ke `C:/zakiatha/capstone/monitoring/targets/` (`http.json`, `icmp.json`, `tcp.json`, refresh `15s`) | `file_sd_configs` di `../monitoring/targets/` (`http.json`, `icmp.json`, `tcp.json`, refresh `15s`) |
 | **Auto-Start 24/7** | Task Scheduler (`Moneta-BlackboxExporter`, `Moneta-Prometheus`) sebagai `NT AUTHORITY\SYSTEM` | Docker `restart: unless-stopped` (`cap_add: NET_RAW` untuk ICMP) |
 | **Bind Port** | `127.0.0.1:9115` & `127.0.0.1:9090` (lokal/aman) | Internal network `moneta-net` |
 
@@ -58,6 +58,7 @@ Instalasi native yang berjalan di VPS (`blackbox_exporter v0.29.1`, `prometheus 
   - `prometheus` → `127.0.0.1:9090`
   - `blackbox-http` → membaca [`../monitoring/targets/http.json`](../monitoring/targets/http.json) (`module: http_2xx`)
   - `blackbox-icmp` → membaca [`../monitoring/targets/icmp.json`](../monitoring/targets/icmp.json) (`module: icmp`)
+  - `blackbox-tcp` → membaca [`../monitoring/targets/tcp.json`](../monitoring/targets/tcp.json) (`module: tcp_connect`)
 
 ---
 

@@ -1,8 +1,5 @@
-
 import { prisma } from "../src/config/prisma";
 
-// Generate UUID deterministik untuk dummy data.
-// ID yang sama akan digunakan setiap kali seed dijalankan.
 function seedUuid(number: number): string {
   return `00000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
 }

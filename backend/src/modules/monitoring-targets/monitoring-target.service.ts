@@ -88,7 +88,7 @@ async function validatePublicTargetAddress(
 ): Promise<void> {
   const hostname = extractHostname(address, probeType);
   if (isIP(hostname) !== 0) {
-    if (isPublicIp(hostname)) {
+    if (!isPublicIp(hostname)) {
       throw new AppError(
         400,
         "Only publicly routable IP addresses are allowed",
@@ -262,11 +262,6 @@ export const monitoringTargetService = {
           : current.timeoutSeconds,
     };
 
-    candidate.address = normalizeAddress(
-      candidate.address,
-      candidate.probeType,
-    );
-
     const validation = createMonitoringTargetSchema.safeParse(candidate);
 
     if (!validation.success) {
@@ -280,17 +275,22 @@ export const monitoringTargetService = {
       throw new AppError(400, messages);
     }
 
+    const validated = validation.data;
+
+    const normalizedAddress = normalizeAddress(
+      candidate.address,
+      candidate.probeType,
+    );
+
     const networkConfigurationChanged =
       input.address !== undefined || input.probeType !== undefined;
 
     if (networkConfigurationChanged) {
-      await validatePublicTargetAddress(candidate.address, candidate.probeType);
-    }
+      await validatePublicTargetAddress(normalizedAddress, candidate.probeType);
 
-    if (networkConfigurationChanged) {
       const existingTarget =
         await monitoringTargetRepository.findByAddressAndProbeType(
-          candidate.address,
+          normalizedAddress,
           candidate.probeType,
           id,
         );

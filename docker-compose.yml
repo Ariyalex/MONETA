@@ -72,9 +72,11 @@ services:
       NODE_ENV: development
       PORT: 3000
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      TEST_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/moneta_test
       JWT_SECRET: ${JWT_SECRET}
       AI_SERVICE_URL: http://ai-service:8000
       FRONTEND_ORIGIN: http://localhost:80
+      PROMETHEUS_URL: http://prometheus:9090
       TARGETS_DIR: /app/targets
       SEED_ADMIN_USERNAME: ${SEED_ADMIN_USERNAME:-admin}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?SEED_ADMIN_PASSWORD wajib diisi}
@@ -90,7 +92,7 @@ services:
         [
           "CMD",
           "node",
-          "-e-",
+          "-e",
           "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
         ]
       interval: 15s
@@ -104,7 +106,9 @@ services:
     restart: unless-stopped
     ports:
       - "80:80"
-    depends_on: [backend]
+    depends_on:
+      backend:
+        condition: service_healthy
     networks: [moneta-net]
 
 networks:

@@ -47,7 +47,7 @@ export const monitoringTargetController = {
 
     const target = await monitoringTargetService.create(input, createdBy);
 
-    res.status(200).json({
+    res.status(201).json({
       success: true,
       message: "Monitoring target created successfully",
       data: {

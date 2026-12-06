@@ -46,6 +46,7 @@ services:
     environment:
       PROMETHEUS_URL: http://prometheus:9090
       BACKEND_URL: http://backend:3000
+      API_KEY: ${AI_API_KEY:?set AI_API_KEY in .env}
     depends_on: [prometheus]
     healthcheck:
       test:
@@ -58,6 +59,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+      start_period: 20s
     networks: [moneta-net]
 
   backend:
@@ -73,7 +75,8 @@ services:
       PORT: 3000
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       JWT_SECRET: ${JWT_SECRET}
-      AI_SERVICE_URL: http://ai-service:8000
+      AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-service:8000}
+      AI_API_KEY: ${AI_API_KEY:?set AI_API_KEY in .env}
       FRONTEND_ORIGIN: http://localhost:80
       TARGETS_DIR: /app/targets
       SEED_ADMIN_USERNAME: ${SEED_ADMIN_USERNAME:-admin}

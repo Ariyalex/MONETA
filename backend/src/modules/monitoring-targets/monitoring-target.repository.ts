@@ -131,6 +131,42 @@ export const monitoringTargetRepository = {
     });
   },
 
+  async findAllActiveForSync() {
+    return prisma.monitoringTarget.findMany({
+      where: {
+        isActive: true,
+      },
+      select: {
+        id: true,
+        name: true,
+        address: true,
+        probeType: true,
+        intervalSeconds: true,
+        timeoutSeconds: true,
+      },
+      orderBy: {
+        createdAt: "asc",
+      },
+    });
+  },
+
+  async findForMonitoring(id: string) {
+    return prisma.monitoringTarget.findUnique({
+      where: {
+        id,
+      },
+      select: {
+        id: true,
+        name: true,
+        address: true,
+        probeType: true,
+        intervalSeconds: true,
+        timeoutSeconds: true,
+        isActive: true,
+      },
+    });
+  },
+
   //   menghitung jumlah target yang sedang aktif
   countActive() {
     return prisma.monitoringTarget.count({

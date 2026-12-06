@@ -12,6 +12,7 @@ import { AppError } from "../../shared/errors/app-error.js";
 import { lookup } from "node:dns/promises";
 import type { LookupAddress } from "node:dns";
 import { monitoringTargetRepository } from "./monitoring-target.repository.js";
+import { prometheusTargetSyncService } from "./monitoring-target.dependencies.js";
 
 const MAX_ACTIVE_TARGETS = 15;
 
@@ -231,10 +232,12 @@ export const monitoringTargetService = {
     };
 
     try {
-      return await monitoringTargetRepository.create({
+      const target = await monitoringTargetRepository.create({
         ...data,
         createdBy,
       });
+      await prometheusTargetSyncService.sync();
+      return target;
     } catch (error) {
       handleDatabaseError(error);
     }
@@ -275,8 +278,6 @@ export const monitoringTargetService = {
       throw new AppError(400, messages);
     }
 
-    const validated = validation.data;
-
     const normalizedAddress = normalizeAddress(
       candidate.address,
       candidate.probeType,
@@ -304,10 +305,12 @@ export const monitoringTargetService = {
     }
 
     try {
-      return await monitoringTargetRepository.update(id, {
+      const target = await monitoringTargetRepository.update(id, {
         ...input,
-        address: candidate.address,
+        address: normalizedAddress,
       });
+      await prometheusTargetSyncService.sync();
+      return target;
     } catch (error) {
       handleDatabaseError(error);
     }
@@ -334,7 +337,12 @@ export const monitoringTargetService = {
     }
 
     try {
-      return await monitoringTargetRepository.updateStatus(id, input.isActive);
+      const target = await monitoringTargetRepository.updateStatus(
+        id,
+        input.isActive,
+      );
+      await prometheusTargetSyncService.sync();
+      return target;
     } catch (error) {
       handleDatabaseError(error);
     }
@@ -344,7 +352,9 @@ export const monitoringTargetService = {
     await this.getById(id);
 
     try {
-      return await monitoringTargetRepository.delete(id);
+      const target = await monitoringTargetRepository.delete(id);
+      await prometheusTargetSyncService.sync();
+      return target;
     } catch (error) {
       handleDatabaseError(error);
     }

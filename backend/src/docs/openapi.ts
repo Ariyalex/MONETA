@@ -7,6 +7,8 @@ import { AUTH_COOKIE_NAME } from "../modules/auth/auth.constants.js";
 import { z } from "zod";
 
 import { loginSchema } from "../modules/auth/auth.schema.js";
+import { registerMonitoringTargetOpenAPI } from "../modules/monitoring-targets/monitoring-target.openapi.js";
+import { registerMonitoringOpenAPI } from "../modules/monitoring/monitoring.openapi.js";
 
 extendZodWithOpenApi(z);
 
@@ -235,6 +237,9 @@ registry.registerPath({
     },
   },
 });
+
+registerMonitoringTargetOpenAPI(registry);
+registerMonitoringOpenAPI(registry);
 
 const generator = new OpenApiGeneratorV31(registry.definitions);
 

@@ -69,13 +69,14 @@ model MonitoringTarget {
 
   creator User @relation(fields: [createdBy], references: [id], onDelete: Restrict)
 
+  @@unique([address, probeType], map: "uq_monitoring_targets_address_probe_type")
   @@index([createdBy])
   @@map("monitoring_targets")
 }
 
 model Incident {
   id             String         @id @default(uuid()) @db.Uuid
-  targetId       String         @map("target_id") @db.Uuid
+  targetId       String?        @map("target_id") @db.Uuid
   title          String         @db.VarChar(100)
   description    String?        @db.Text
   incidentType   String         @map("incident_type") @db.VarChar(250)
@@ -91,7 +92,7 @@ model Incident {
   detectionResults DetectionResult[]
   incidentEvents   IncidentEvent[]
 
-  target MonitoringTarget @relation(fields: [targetId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  target MonitoringTarget? @relation(fields: [targetId], references: [id], onDelete: SetNull, onUpdate: NoAction)
 
   @@unique([fingerprint])
   @@index([fingerprint])
@@ -101,7 +102,7 @@ model Incident {
 
 model DetectionResult {
   id           String   @id @default(uuid()) @db.Uuid
-  targetId     String   @map("target_id") @db.Uuid
+  targetId     String?  @map("target_id") @db.Uuid
   incidentId   String?  @map("incident_id") @db.Uuid
   modelName    String   @map("model_name")
   modelVersion String   @map("model_version")
@@ -112,8 +113,8 @@ model DetectionResult {
   windowEnd    DateTime @map("window_end") @db.Timestamptz(6)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  target   MonitoringTarget @relation(fields: [targetId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  incident Incident?        @relation(fields: [incidentId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  target   MonitoringTarget? @relation(fields: [targetId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  incident Incident?         @relation(fields: [incidentId], references: [id], onDelete: SetNull, onUpdate: NoAction)
 
   @@index([targetId])
   @@index([incidentId])

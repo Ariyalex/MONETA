@@ -9,6 +9,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32),
+  AI_SERVICE_TOKEN: z.string().min(32),
   FRONTEND_ORIGIN: z.url().default("http://localhost:80"),
   AI_SERVICE_URL: z.url(),
   TARGETS_DIR: z.string().min(1).default("/app/targets"),

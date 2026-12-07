@@ -9,6 +9,7 @@ import { z } from "zod";
 import { loginSchema } from "../modules/auth/auth.schema.js";
 import { registerMonitoringTargetOpenAPI } from "../modules/monitoring-targets/monitoring-target.openapi.js";
 import { registerMonitoringOpenAPI } from "../modules/monitoring/monitoring.openapi.js";
+import { registerAiInternalOpenAPI } from "../modules/internal-ai/ai-internal.openapi.js";
 
 extendZodWithOpenApi(z);
 
@@ -240,6 +241,7 @@ registry.registerPath({
 
 registerMonitoringTargetOpenAPI(registry);
 registerMonitoringOpenAPI(registry);
+registerAiInternalOpenAPI(registry);
 
 const generator = new OpenApiGeneratorV31(registry.definitions);
 
@@ -292,6 +294,11 @@ API ini menyediakan fitur:
     {
       name: "Incidents",
       description: "Incident management.",
+    },
+    {
+      name: "Internal AI",
+      description:
+        "Internal API untuk komunikasi antara Backend dan AI Service.",
     },
   ],
 });

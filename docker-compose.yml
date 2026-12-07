@@ -46,6 +46,7 @@ services:
     environment:
       PROMETHEUS_URL: http://prometheus:9090
       BACKEND_URL: http://backend:3000
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN}
     depends_on: [prometheus]
     healthcheck:
       test:
@@ -74,6 +75,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       TEST_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/moneta_test
       JWT_SECRET: ${JWT_SECRET}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN}
       AI_SERVICE_URL: http://ai-service:8000
       FRONTEND_ORIGIN: http://localhost:80
       PROMETHEUS_URL: http://prometheus:9090

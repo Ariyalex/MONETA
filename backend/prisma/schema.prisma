@@ -35,6 +35,7 @@ enum IncidentStatus {
 
 enum IncidentEventType {
   STATUS_CHANGED
+  SEVERITY_CHANGED
   NOTE_ADDED
   NOTE_CHANGED
 }
@@ -75,14 +76,19 @@ model MonitoringTarget {
 }
 
 model Incident {
-  id             String         @id @default(uuid()) @db.Uuid
-  targetId       String?        @map("target_id") @db.Uuid
+  id       String  @id @default(uuid()) @db.Uuid
+  targetId String? @map("target_id") @db.Uuid
+
+  targetName      String?    @map("target_name") @db.VarChar(100)
+  targetAddress   String?    @map("target_address") @db.VarChar(255)
+  targetProbeType ProbeType? @map("probe_type")
+
   title          String         @db.VarChar(100)
   description    String?        @db.Text
   incidentType   String         @map("incident_type") @db.VarChar(250)
   severity       SeverityType
   status         IncidentStatus
-  fingerprint    String         @db.VarChar(500)
+  fingerprint    String         @unique @db.VarChar(500)
   firstSeenAt    DateTime       @map("first_seen_at") @db.Timestamptz(6)
   lastSeenAt     DateTime?      @map("last_seen_at") @db.Timestamptz(6)
   resolvedAt     DateTime?      @map("resolved_at") @db.Timestamptz(6)
@@ -94,16 +100,24 @@ model Incident {
 
   target MonitoringTarget? @relation(fields: [targetId], references: [id], onDelete: SetNull, onUpdate: NoAction)
 
-  @@unique([fingerprint])
   @@index([fingerprint])
   @@index([targetId])
   @@map("incidents")
 }
 
 model DetectionResult {
-  id           String   @id @default(uuid()) @db.Uuid
-  targetId     String?  @map("target_id") @db.Uuid
-  incidentId   String?  @map("incident_id") @db.Uuid
+  id         String  @id @default(uuid()) @db.Uuid
+  targetId   String? @map("target_id") @db.Uuid
+  incidentId String? @map("incident_id") @db.Uuid
+
+  // identitas batch inference dan perlindungan idempotency
+  runId          String? @map("run_id") @db.Uuid
+  idempotencyKey String? @unique @map("idempotency_key") @db.VarChar(100)
+
+  targetName      String?    @map("target_name") @db.VarChar(100)
+  targetAddress   String?    @map("target_address") @db.VarChar(255)
+  targetProbeType ProbeType? @map("target_probe_type")
+
   modelName    String   @map("model_name")
   modelVersion String   @map("model_version")
   isAnomaly    Boolean  @default(false) @map("is_anomaly")
@@ -118,6 +132,8 @@ model DetectionResult {
 
   @@index([targetId])
   @@index([incidentId])
+  @@index([runId])
+  @@index([targetId, createdAt])
   @@map("detection_results")
 }
 
@@ -126,10 +142,15 @@ model IncidentEvent {
   incidentId String            @map("incident_id") @db.Uuid
   actorId    String?           @map("actor_id") @db.Uuid
   eventType  IncidentEventType @map("event_type")
-  oldStatus  IncidentStatus?   @map("old_status")
-  newStatus  IncidentStatus?   @map("new_status")
-  note       String?           @db.Text
-  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  oldStatus IncidentStatus? @map("old_status")
+  newStatus IncidentStatus? @map("new_status")
+
+  oldSeverity SeverityType? @map("old_severity")
+  newSeverity SeverityType? @map("new_severity")
+
+  note      String?  @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   actor    User?    @relation(fields: [actorId], references: [id])
   incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade, onUpdate: NoAction)

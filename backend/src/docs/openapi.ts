@@ -11,6 +11,7 @@ import { registerMonitoringTargetOpenAPI } from "../modules/monitoring-targets/m
 import { registerMonitoringOpenAPI } from "../modules/monitoring/monitoring.openapi.js";
 import { registerAiInternalOpenAPI } from "../modules/internal-ai/ai-internal.openapi.js";
 import { registerIncidentOpenAPI } from "../modules/incidents/incidents.openapi.js";
+import { registerDetectionResultOpenAPI } from "../modules/detection-results/detection-result.openapi.js";
 
 extendZodWithOpenApi(z);
 
@@ -244,6 +245,7 @@ registerMonitoringTargetOpenAPI(registry);
 registerMonitoringOpenAPI(registry);
 registerAiInternalOpenAPI(registry);
 registerIncidentOpenAPI(registry);
+registerDetectionResultOpenAPI(registry);
 
 const generator = new OpenApiGeneratorV31(registry.definitions);
 
@@ -284,10 +286,6 @@ API ini menyediakan fitur:
     {
       name: "Monitoring Targets",
       description: "Monitoring target management.",
-    },
-    {
-      name: "Metrics",
-      description: "Network monitoring metrics.",
     },
     {
       name: "Detection Results",

@@ -47,6 +47,10 @@ services:
       PROMETHEUS_URL: http://prometheus:9090
       BACKEND_URL: http://backend:3000
       API_KEY: ${AI_API_KEY:?set AI_API_KEY in .env}
+      # Bearer token ke /api/internal/ai/* (harus sama dengan AI_SERVICE_TOKEN backend)
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
+    volumes:
+      - ai_outbox:/home/user/app/data # batch yang gagal dikirim (retry lintas restart)
     depends_on: [prometheus]
     healthcheck:
       test:
@@ -122,3 +126,4 @@ volumes:
   pgdata:
   promdata:
   backend_node_modules:
+  ai_outbox:

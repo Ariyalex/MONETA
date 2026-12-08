@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: ["ai-service/**", ".github/workflows/ai-service.yml"]
   pull_request:
-    paths: ["ai-service/**"]
+    paths: ["ai-service/**", ".github/workflows/ai-service.yml"]
   workflow_dispatch:
 
 defaults:
@@ -17,8 +17,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          lfs: true
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -28,20 +26,3 @@ jobs:
             ai-service/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -q
-
-  deploy:
-    needs: test
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: true
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: pip install "huggingface_hub>=0.26"
-      - run: python scripts/deploy_hf.py
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          HF_SPACE: ${{ vars.HF_SPACE }}

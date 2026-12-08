@@ -1,37 +1,48 @@
-import json
+"""MONETA AI Service (stack compose): pipeline anomaly detection monitoring.
+
+Model LUFlow (/predict) ada di repo Hugging Face Space terpisah (Thoru213/Moneta-AI-Service).
+"""
+import asyncio
 import logging
 import os
 import secrets
 from contextlib import asynccontextmanager
-from pathlib import Path
 
-import joblib
 from fastapi import Depends, FastAPI, Header, HTTPException
 
-from features import build_features
-from schemas import PredictRequest, PredictResponse, Result
+from inference import InferenceRunner, InferenceSettings
 
+logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("moneta")
-MODEL_DIR = Path(__file__).resolve().parent / "model"
-MODEL_VERSION = os.getenv("MODEL_VERSION", "luflow-if-20261204-122745")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    model = joblib.load(MODEL_DIR / "isolation_forest_luflow.joblib")
-    meta = json.loads((MODEL_DIR / "feature_columns.json").read_text(encoding="utf-8"))
-    cols = meta["feature_columns"]
-    if list(model.feature_names_in_) != cols:
-        raise RuntimeError("feature_columns.json does not match the model")
-    model.n_jobs = 1  # small batches: joblib parallelism is slower
-    app.state.model = model
-    app.state.cols = cols
-    app.state.threshold = float(meta["threshold"])
-    log.info("Model loaded: %d features, threshold=%.4f", len(cols), app.state.threshold)
-    yield
+    settings = InferenceSettings.from_env()
+    app.state.inference_settings = settings
+    app.state.runner = None
+    task = None
+    if not settings.enabled:
+        log.info("Inference pipeline disabled (INFERENCE_ENABLED=false)")
+    elif settings.missing():
+        log.warning("Inference pipeline not started, missing env: %s", ", ".join(settings.missing()))
+    else:
+        app.state.runner = InferenceRunner(settings)
+        task = asyncio.create_task(app.state.runner.run_forever(), name="inference-scheduler")
+    try:
+        yield
+    finally:
+        if task:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+        if app.state.runner:
+            await app.state.runner.aclose()
 
 
-app = FastAPI(title="MONETA AI Service", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="MONETA AI Service", version="1.1.0", lifespan=lifespan)
 
 
 def require_key(x_api_key: str | None = Header(default=None)):
@@ -42,33 +53,44 @@ def require_key(x_api_key: str | None = Header(default=None)):
         raise HTTPException(401, "Missing or invalid API key")
 
 
+def require_runner() -> InferenceRunner:
+    runner = getattr(app.state, "runner", None)
+    if runner is None:
+        s = app.state.inference_settings
+        reason = "disabled" if not s.enabled else f"missing env: {', '.join(s.missing())}"
+        raise HTTPException(503, f"Inference pipeline is not running ({reason})")
+    return runner
+
+
 @app.get("/health")
 def health():
-    return {"status": "ok", "model_version": MODEL_VERSION}
+    return {"status": "ok", "inference_pipeline": "running" if app.state.runner else "stopped"}
 
 
-@app.get("/v1/model-info", dependencies=[Depends(require_key)])
-def model_info():
+@app.get("/v1/inference/status", dependencies=[Depends(require_key)])
+def inference_status():
+    runner = require_runner()
+    s = runner.s
     return {
-        "model_version": MODEL_VERSION,
-        "threshold": app.state.threshold,
-        "n_features": len(app.state.cols),
-        "feature_columns": app.state.cols,
-        "score_semantics": "anomaly_score = -score_samples; higher = more anomalous",
+        "running": runner.busy,
+        "config": {
+            "intervalSeconds": s.interval_seconds,
+            "windowSeconds": s.window_seconds,
+            "baselineSeconds": s.baseline_seconds,
+            "modelName": s.model_name,
+            "modelVersion": s.model_version,
+            "batchSize": s.batch_size,
+        },
+        "pendingOutbox": len(runner.outbox.pending()),
+        "lastRun": runner.last_run,
+        "history": list(runner.history),
     }
 
 
-@app.post("/v1/predict", response_model=PredictResponse, dependencies=[Depends(require_key)])
-def predict(req: PredictRequest):
-    thr = app.state.threshold if req.threshold is None else req.threshold
-    try:
-        X = build_features([f.model_dump() for f in req.flows], app.state.cols)
-    except ValueError as e:
-        raise HTTPException(422, str(e))
-    scores = -app.state.model.score_samples(X)
-    return PredictResponse(
-        model_version=MODEL_VERSION,
-        threshold=thr,
-        count=len(scores),
-        results=[Result(anomaly_score=float(s), is_anomaly=bool(s >= thr)) for s in scores],
-    )
+@app.post("/v1/inference/run", dependencies=[Depends(require_key)])
+async def inference_run():
+    """Jalankan satu inference cycle sekarang (window terakhir yang sudah lengkap)."""
+    runner = require_runner()
+    if runner.busy:
+        raise HTTPException(409, "An inference cycle is already running")
+    return await runner.run_cycle()

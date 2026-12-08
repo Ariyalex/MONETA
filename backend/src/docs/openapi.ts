@@ -10,6 +10,7 @@ import { loginSchema } from "../modules/auth/auth.schema.js";
 import { registerMonitoringTargetOpenAPI } from "../modules/monitoring-targets/monitoring-target.openapi.js";
 import { registerMonitoringOpenAPI } from "../modules/monitoring/monitoring.openapi.js";
 import { registerAiInternalOpenAPI } from "../modules/internal-ai/ai-internal.openapi.js";
+import { registerIncidentOpenAPI } from "../modules/incidents/incidents.openapi.js";
 
 extendZodWithOpenApi(z);
 
@@ -242,6 +243,7 @@ registry.registerPath({
 registerMonitoringTargetOpenAPI(registry);
 registerMonitoringOpenAPI(registry);
 registerAiInternalOpenAPI(registry);
+registerIncidentOpenAPI(registry);
 
 const generator = new OpenApiGeneratorV31(registry.definitions);
 

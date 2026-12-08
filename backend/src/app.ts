@@ -7,6 +7,10 @@ import { prisma } from "./config/prisma.js";
 import cookieParser from "cookie-parser";
 
 import authRoutes from "./modules/auth/auth.routes.js";
+import monitoringTargetRoutes from "./modules/monitoring-targets/monitoring-target.routes.js";
+import monitoringRoutes from "./modules/monitoring/monitoring.routes.js";
+import aiInternalRoutes from "./modules/internal-ai/ai-internal.routes.js";
+
 import { errorHandler } from "./middlewares/error-handler.js";
 
 import swaggerUi from "swagger-ui-express";
@@ -49,6 +53,12 @@ app.get("/api/health", async (_req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+
+app.use("/api/monitoring-targets", monitoringTargetRoutes);
+
+app.use("/api/monitoring-targets", monitoringRoutes);
+
+app.use("/api/internal/ai", aiInternalRoutes);
 
 app.get("/api/docs.json", (_req, res) => {
   res.status(200).json(openApiDocument);

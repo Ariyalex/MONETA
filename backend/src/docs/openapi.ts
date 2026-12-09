@@ -12,6 +12,7 @@ import { registerMonitoringOpenAPI } from "../modules/monitoring/monitoring.open
 import { registerAiInternalOpenAPI } from "../modules/internal-ai/ai-internal.openapi.js";
 import { registerIncidentOpenAPI } from "../modules/incidents/incidents.openapi.js";
 import { registerDetectionResultOpenAPI } from "../modules/detection-results/detection-result.openapi.js";
+import { registerDashboardOpenAPI } from "../modules/dashboard/dashboard.openapi.js";
 
 extendZodWithOpenApi(z);
 
@@ -246,6 +247,7 @@ registerMonitoringOpenAPI(registry);
 registerAiInternalOpenAPI(registry);
 registerIncidentOpenAPI(registry);
 registerDetectionResultOpenAPI(registry);
+registerDashboardOpenAPI(registry);
 
 const generator = new OpenApiGeneratorV31(registry.definitions);
 
@@ -282,6 +284,10 @@ API ini menyediakan fitur:
     {
       name: "Authentication",
       description: "Administrator authentication.",
+    },
+    {
+      name: "Dashboard",
+      description: "Dashboard monitoring and system overview",
     },
     {
       name: "Monitoring Targets",

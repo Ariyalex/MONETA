@@ -17,6 +17,8 @@ import { errorHandler } from "./middlewares/error-handler.js";
 
 import swaggerUi from "swagger-ui-express";
 import { openApiDocument } from "./docs/openapi.js";
+import { createDashboardRoutes } from "./modules/dashboard/dashboard.routes.js";
+import { prometheusClient } from "./infrastructure/prometheus/prometheus.dependencies.js";
 
 const app = express();
 
@@ -65,6 +67,13 @@ app.use("/api/internal/ai", aiInternalRoutes);
 app.use("/api/incidents", incidentRoutes);
 
 app.use("/api/detection-results", detectionResultRoutes);
+
+app.use(
+  "/api/dashboard",
+  createDashboardRoutes({
+    prometheusClient,
+  }),
+);
 
 app.get("/api/docs.json", (_req, res) => {
   res.status(200).json(openApiDocument);

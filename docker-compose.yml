@@ -48,7 +48,7 @@ services:
       BACKEND_URL: http://backend:3000
       API_KEY: ${AI_API_KEY:?set AI_API_KEY in .env}
       # Bearer token ke /api/internal/ai/* (harus sama dengan AI_SERVICE_TOKEN backend)
-      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?set AI_SERVICE_TOKEN in .env}
     volumes:
       - ai_outbox:/home/user/app/data # batch yang gagal dikirim (retry lintas restart)
     depends_on: [prometheus]
@@ -80,8 +80,9 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       TEST_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/moneta_test
       JWT_SECRET: ${JWT_SECRET}
+      # Token yang diterima backend dari ai-service di /api/internal/ai/* (min. 32 karakter)
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?set AI_SERVICE_TOKEN in .env}
       AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-service:8000}
-      AI_API_KEY: ${AI_API_KEY:?set AI_API_KEY in .env}
       FRONTEND_ORIGIN: http://localhost:80
       PROMETHEUS_URL: http://prometheus:9090
       PROMETHEUS_TIMEOUT_MS: 10000

@@ -52,14 +52,22 @@ async function login(): Promise<string> {
 
   expect(response.status).toBe(200);
 
-  const cookies = response.headers["set-cookie"];
+  const setCookieHeader = response.headers["set-cookie"];
 
-  if (!cookies || cookies.length === 0) {
+  if (!setCookieHeader) {
     throw new Error("Authentication cookie was not returned");
   }
 
+  // Normalisasi header agar mendukung string maupun array.
+  const cookies = Array.isArray(setCookieHeader)
+    ? setCookieHeader
+    : [setCookieHeader];
+
   // Ambil bagian name=value tanpa atribut cookie lainnya.
-  return cookies.map((cookie) => cookie.split(";")[0]).join("; ");
+  return cookies
+    .map((cookie) => cookie.split(";")[0] ?? "")
+    .filter(Boolean)
+    .join("; ");
 }
 
 // Membuat target melalui API agar proses target synchronization ikut diuji.

@@ -24,6 +24,8 @@ services:
       target: dev
     ports:
       - "3000:3000"
+    environment:
+      frontend_origin: http://localhost:5173
     volumes:
       - ./backend:/app
       - /app/node_modules

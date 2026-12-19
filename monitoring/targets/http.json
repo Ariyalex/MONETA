@@ -1,1 +1,13 @@
-[]
+[
+  {
+    "targets": [
+      "https://www.google.com/"
+    ],
+    "labels": {
+      "target_id": "606f7111-63c2-4010-93b0-bb2ba354bc75",
+      "name": "Google",
+      "__scrape_interval__": "15s",
+      "__scrape_timeout__": "6s"
+    }
+  }
+]

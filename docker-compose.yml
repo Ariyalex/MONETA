@@ -43,6 +43,8 @@ services:
   ai-service:
     build: ./ai-service
     restart: unless-stopped
+    ports:
+      - "8000:8000" # /predict model LUFlow + /docs (endpoint selain /health wajib X-API-Key)
     environment:
       PROMETHEUS_URL: http://prometheus:9090
       BACKEND_URL: http://backend:3000

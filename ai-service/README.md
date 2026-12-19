@@ -1,8 +1,11 @@
-# MONETA AI Service (pipeline monitoring)
+# MONETA AI Service
 
-Container `ai-service` di docker compose. Setiap 5 menit menilai semua target monitoring aktif dan
-mengirim hasilnya ke backend. Model LUFlow (`/predict`) **tidak** ada di sini, tetapi di repo
-Hugging Face Space terpisah: <https://huggingface.co/spaces/Thoru213/Moneta-AI-Service>.
+Container `ai-service` di docker compose (port 8000). Isinya dua bagian yang sama-sama mengirim hasil
+**langsung ke backend** lewat `POST /api/internal/ai/detection-results` (`inference/backend.py`):
+
+1. **Pipeline monitoring**: setiap 5 menit menilai semua target monitoring aktif dari data Prometheus.
+2. **Model LUFlow** dari pembuat model (`serve.py` + `model/moneta_model_bundle.joblib`): `POST /predict`
+   dan `/predict_csv`. Bila request menyertakan `targetId`, skornya juga dikirim ke backend.
 
 ## Alur satu inference cycle
 
@@ -38,13 +41,54 @@ Hugging Face Space terpisah: <https://huggingface.co/spaces/Thoru213/Moneta-AI-S
 | 404/409 (target dihapus/nonaktif) | transaksi backend di-rollback; target itu dibuang dan sisa batch dikirim ulang dengan `runId` sama |
 | 400 | tidak di-retry; payload + error disimpan di `data/outbox/dead/` |
 
+## Model LUFlow (`/predict`)
+
+`serve.py` dan `model/moneta_model_bundle.joblib` adalah file asli dari pembuat model; **jangan diubah**
+(feature engineering identik dengan notebook, scikit-learn dikunci 1.6.1). Bila pembuat model mengirim
+paket baru, ganti keduanya bersamaan. Lokasi bundle bisa diubah lewat env `MONETA_BUNDLE`. Bila bundle
+tidak ada, pipeline monitoring tetap jalan dan `/predict` membalas 503.
+
+Body `/predict` sama dengan `serve.py`, ditambah `targetId` opsional:
+
+```json
+{"targetId": "8d0386ca-b58b-432a-b3e5-dfb35f8130f5",
+ "flows": [{"avg_ipt": 318.0, "bytes_in": 270, "bytes_out": 192, "dest_port": 445, "duration": 2.249657,
+            "entropy": 4.580617, "num_pkts_in": 7, "num_pkts_out": 9, "proto": 6, "src_port": 7165,
+            "time_start": 1592580569220448, "time_end": 1592580571470105, "total_entropy": 2116.2454}]}
+```
+
+`/predict_csv`: `multipart/form-data`, field `file` (CSV) dan `targetId` opsional.
+
+Respons = respons `serve.py` (`predictions`, `threshold`, ...). Dengan `targetId`, ditambah `backend`:
+`{"runId", "status": "sent" | "queued" | "dropped" | "invalid", ...}`. Satu request = satu `runId` baru
+berisi satu result untuk target itu (`inference/flows.py`):
+
+| Field | Isi |
+|---|---|
+| `modelName` / `modelVersion` | `isolation_forest_luflow` / `training_run_id` bundle |
+| `window` | `min(time_start)`..`max(time_end)` flow (LUFlow: mikrodetik); tanpa kolom itu: 5 menit terakhir |
+| `isAnomaly` | minimal satu flow `anomaly_score >= threshold` |
+| `anomalyScore` | skor flow tertinggi |
+| `severity` | rasio flow anomali ≥ 0.5 `HIGH`, ≥ 0.2 `MEDIUM`, selain itu `LOW` |
+| `incidentType` | `NETWORK_FLOW_ANOMALY` |
+| `features` | jumlah flow, flow anomali, rasio, skor max/mean, kolom yang diisi median, 10 flow teratas |
+| `reasonCodes` | `FLOW_ANOMALY`, `MISSING_COLUMNS_IMPUTED` |
+
+Pengiriman memakai retry yang sama (2 percobaan saat request); bila gagal, payload masuk outbox dan
+dikirim ulang scheduler dengan `runId` & payload identik. `targetId` butuh pipeline aktif (env wajib terisi),
+selain itu 503. Threshold bawaan (±0.427) dituning pada data LUFlow; untuk trafik asli MONETA perlu
+kalibrasi ulang.
+
 ## Endpoint
 
 | Method | Path | Auth |
 |---|---|---|
-| GET | `/health` | – |
-| GET | `/v1/inference/status` | `X-API-Key` (= `AI_API_KEY`) |
+| GET | `/health` | – (status pipeline + model) |
+| POST | `/predict`, `/predict_csv` | `X-API-Key` (= `AI_API_KEY`) |
+| GET | `/v1/inference/status` | `X-API-Key` |
 | POST | `/v1/inference/run` | `X-API-Key`; jalankan satu cycle sekarang |
+
+Swagger: `http://localhost:8000/docs`.
 
 CLI: `python -m inference` menjalankan satu cycle dan mencetak ringkasannya.
 
@@ -77,7 +121,8 @@ python -m pytest -q
 
 `tests/test_inference.py` memakai Prometheus & backend palsu. Yang diuji: skenario normal/lambat/down/tanpa
 data, cold start, batch > 15 target, retry payload identik, outbox, 401, 409, 400, error Prometheus per target.
-`tests/test_api.py` menguji scheduler dan endpoint.
+`tests/test_flows.py` menguji payload hasil model LUFlow terhadap kontrak backend.
+`tests/test_api.py` menguji scheduler, endpoint, dan `/predict` (butuh bundle di `model/`).
 
 ## Keterbatasan
 

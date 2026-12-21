@@ -1,61 +1,72 @@
-import { LayoutDashboard, Network, BrainCircuit, AlertTriangle, X, Activity, Siren } from "lucide-react";
+import {
+  Brain,
+  HardDrives,
+  Pulse,
+  SquaresFour,
+  TerminalWindow,
+  Warning,
+  X,
+} from "@phosphor-icons/react";
 
-const menuItems = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "targets", label: "Network Targets", icon: Network },
-  { id: "incidents", label: "Incidents", icon: AlertTriangle },
-  { id: "anomalies", label: "Anomalies", icon: BrainCircuit },
-  { id: "log-detection", label: "Log Detection", icon: Siren },
+const MENU_ITEMS = [
+  { id: "overview", label: "Overview", icon: SquaresFour },
+  { id: "targets", label: "Network Targets", icon: HardDrives },
+  { id: "incidents", label: "Incidents", icon: Warning },
+  { id: "anomalies", label: "AI Anomalies", icon: Brain },
+  { id: "log-detection", label: "Log Detection", icon: TerminalWindow },
 ];
 
-function Sidebar({ activePage, setActivePage, isOpen, onClose, user }) {
+function Sidebar({
+  activePage,
+  setActivePage,
+  isOpen,
+  onClose,
+  user,
+  targetCount = 0,
+  prometheusConnected = false,
+}) {
   const initials = (user?.username || "User").slice(0, 2).toUpperCase();
+
   return (
     <>
-      {isOpen && <div className="sidebar-overlay" onClick={onClose}></div>}
+      {isOpen && <div className="sidebar-overlay" onClick={onClose} />}
 
       <aside className={`sidebar ${isOpen ? "sidebar-open" : ""}`}>
         <div className="sidebar-brand">
-          <div className="brand-logo">
-            <Activity size={23} />
+          <div className="brand-mark">
+            <Pulse size={18} weight="bold" />
           </div>
 
           <div className="brand-info">
-            <h2>MONETA</h2>
-            <span>NETWORK INTELLIGENCE</span>
+            <span className="brand-title">MONETA</span>
+            <span className="brand-sub">Network Telemetry</span>
           </div>
 
-          <button className="close-sidebar" onClick={onClose} aria-label="Close navigation menu" type="button">
-            <X size={21} />
+          <button
+            className="close-sidebar"
+            onClick={onClose}
+            aria-label="Tutup menu navigasi"
+            type="button"
+          >
+            <X size={18} weight="regular" />
           </button>
         </div>
 
-        <div className="workspace-box">
-          <span className="workspace-indicator"></span>
-
-          <div>
-            <h4>PROD-NOC-01</h4>
-            <p>Production environment</p>
-          </div>
-        </div>
-
-        <div className="nav-label">WORKSPACE</div>
-
-        <nav className="sidebar-nav">
-          {menuItems.map((item) => {
+        <nav className="sidebar-nav" aria-label="Menu utama">
+          {MENU_ITEMS.map((item) => {
             const Icon = item.icon;
-
+            const isActive = activePage === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
-                className={`nav-item ${activePage === item.id ? "active" : ""}`}
+                className={`nav-item ${isActive ? "active" : ""}`}
                 onClick={() => {
                   setActivePage(item.id);
                   onClose();
                 }}
               >
-                <Icon size={19} />
+                <Icon size={18} weight={isActive ? "fill" : "regular"} />
                 <span>{item.label}</span>
               </button>
             );
@@ -63,22 +74,19 @@ function Sidebar({ activePage, setActivePage, isOpen, onClose, user }) {
         </nav>
 
         <div className="sidebar-bottom">
-          <div className="engine-card">
-            <div className="engine-status">
-              <span></span>
-              TELEMETRY ENGINE
+          <div className="telemetry-status-box">
+            <div className="telemetry-status-row">
+              <span className={`status-dot ${prometheusConnected ? "up" : "down"}`} />
+              <span>{prometheusConnected ? "Prometheus Aktif" : "Prometheus Terputus"}</span>
             </div>
-
-            <h4>All services operational</h4>
-            <p>Version 4.18.2</p>
+            <p>{targetCount} endpoint terpantau</p>
           </div>
 
           <div className="sidebar-profile">
             <div className="profile-avatar">{initials}</div>
-
             <div>
-              <h4>{user?.username || "User"}</h4>
-              <p>Signed in</p>
+              <strong>{user?.username || "Admin"}</strong>
+              <span>Administrator</span>
             </div>
           </div>
         </div>

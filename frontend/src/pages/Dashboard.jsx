@@ -1,167 +1,213 @@
 import { useState } from "react";
-import { AlertTriangle, ArrowUpRight, BrainCircuit, Clock, Network, TrendingUp } from "lucide-react";
+import { ArrowUpRight, Brain, Plus, Warning } from "@phosphor-icons/react";
 import NetworkChart from "../components/NetworkChart";
+
+const RANGES = ["15m", "1h", "6h", "24h"];
 
 function Dashboard({
   summary,
-  targets,
-  incidents,
-  anomalies,
+  targets = [],
+  incidents = [],
+  anomalies = [],
+  prometheusConnected = false,
+  apiCapabilities = {},
   onAddTarget,
+  onViewTargets,
   onViewIncidents,
   onViewAnomalies,
 }) {
-  const [range, setRange] = useState("1h");
-  const chartTarget = targets.find((target) => target.isActive);
+  const [chartRange, setChartRange] = useState("1h");
+
   const activeIncidents = incidents.filter(
     (incident) => incident.status !== "Resolved" && incident.status !== "Ignored",
   );
-  const recentAnomalies = anomalies.slice(0, 3);
+  const recentAnomalies = anomalies.slice(0, 4);
 
-  const metrics = [
-    {
-      title: "TOTAL TARGETS",
-      value: summary?.targets.total ?? targets.length,
-      detail: `${summary?.targets.active ?? 0} active · ${summary?.targets.inactive ?? 0} paused`,
-      icon: Network,
-      color: "cyan",
-    },
-    {
-      title: "ACTIVE INCIDENTS",
-      value: (summary?.incidents.byStatus.OPEN ?? 0) + (summary?.incidents.byStatus.INVESTIGATING ?? 0),
-      detail: "Open or under investigation",
-      icon: AlertTriangle,
-      color: "red",
-    },
-    {
-      title: "AI ANOMALIES",
-      value: summary?.detections.anomalies ?? anomalies.length,
-      detail: "Detected in the past 24 hours",
-      icon: BrainCircuit,
-      color: "purple",
-    },
-  ];
+  const upFromTargets = targets.filter((t) => t.probeSuccess === true).length;
+  const downFromTargets = targets.filter((t) => t.probeSuccess === false).length;
+  const totalTargets = summary?.targets.total ?? targets.length;
+  const upTargets = summary?.targets.up ?? upFromTargets;
+  const activeCount = summary?.targets.active ?? targets.filter((t) => t.isActive).length;
+  const isPromReady = summary?.targets.prometheusAvailable ?? prometheusConnected;
 
   return (
-    <div className="dashboard">
+    <div className="page-container">
       <div className="page-heading">
         <div>
-          <span className="eyebrow">NETWORK OPERATIONS CENTER</span>
-          <h1>Overview Dashboard</h1>
-          <p>Real-time visibility into your network infrastructure.</p>
+          <h1>Overview</h1>
+          <p>Ringkasan ketersediaan jaringan, insiden aktif, dan deteksi anomali.</p>
         </div>
-        <div className="dashboard-actions" style={{ display: "flex", gap: "12px" }}>
-          <button className="primary-button" onClick={onAddTarget}>+ Add Target</button>
-        </div>
+
+        <button
+          type="button"
+          className="primary-button"
+          onClick={onAddTarget}
+          disabled={apiCapabilities.targets === false}
+          title={apiCapabilities.targets === false ? "Endpoint CRUD target belum aktif di backend" : undefined}
+        >
+          <Plus size={15} weight="bold" />
+          Tambah Target
+        </button>
       </div>
 
-      <div className="system-banner">
-        <div className="system-banner-left">
-          <span className="online-dot"></span>
-          <div>
-            <h3>{summary?.targets.prometheusAvailable ? "MONITORING SERVICE CONNECTED" : "MONITORING STATUS UNKNOWN"}</h3>
-            <p>Prometheus · Blackbox Exporter · AI Engine</p>
-          </div>
+      <section className="summary-strip" aria-label="Ringkasan metrik">
+        <div className="summary-cell">
+          <span>Target Terpantau</span>
+          <strong>{totalTargets}</strong>
+          <small>{activeCount} aktif · {isPromReady ? "Prometheus terhubung" : "Prometheus offline"}</small>
         </div>
-        <div className="system-banner-right">
-          <h2>{summary?.targets.up ?? "—"}</h2>
-          <span>TARGETS UP</span>
-        </div>
-      </div>
 
-      <div className="metrics-grid">
-        {metrics.map((metric) => {
-          const Icon = metric.icon;
-          return (
-            <div className="metric-card" key={metric.title}>
-              <div className="metric-header">
-                <span>{metric.title}</span>
-                <div className={`metric-icon ${metric.color}`}><Icon size={19} /></div>
-              </div>
-              <h2>{metric.value}</h2>
-              <p><TrendingUp size={13} />{metric.detail}</p>
-            </div>
-          );
-        })}
-      </div>
-
-      <section className="dashboard-panel network-panel">
-        <div className="panel-header">
-          <div>
-            <h2>Network Performance</h2>
-            <p>{chartTarget ? `Probe latency · ${chartTarget.name}` : "Add an active target to view monitoring history."}</p>
-          </div>
-          <div className="chart-filters">
-            {["1h", "6h", "24h", "7d"].map((item) => (
-              <button key={item} className={range === item ? "active" : ""} onClick={() => setRange(item)}>
-                {item.toUpperCase()}
-              </button>
-            ))}
-          </div>
+        <div className="summary-cell">
+          <span>Status Probe UP</span>
+          <strong className={downFromTargets > 0 ? "text-warn" : "text-nominal"}>{upTargets}</strong>
+          <small>{downFromTargets} target gagal probe</small>
         </div>
-        <NetworkChart target={chartTarget} range={range} />
-        <div className="probe-row">
-          {chartTarget && <div><span className={`probe-dot ${chartTarget.probeType.toLowerCase()}`}></span>{chartTarget.probeType}</div>}
+
+        <div className="summary-cell">
+          <span>Insiden Aktif</span>
+          <strong>
+            {apiCapabilities.incidents === false
+              ? "—"
+              : (summary?.incidents.byStatus.OPEN ?? 0) + (summary?.incidents.byStatus.INVESTIGATING ?? activeIncidents.length)}
+          </strong>
+          <small>
+            {apiCapabilities.incidents === false
+              ? "API insiden belum aktif"
+              : `${summary?.incidents.total ?? incidents.length} total tercatat`}
+          </small>
+        </div>
+
+        <div className="summary-cell">
+          <span>Anomali AI (24j)</span>
+          <strong>
+            {apiCapabilities.anomalies === false
+              ? "—"
+              : summary?.detections.anomalies ?? anomalies.length}
+          </strong>
+          <small>
+            {apiCapabilities.anomalies === false
+              ? "API deteksi belum aktif"
+              : `${summary?.detections.normal ?? 0} pemeriksaan normal`}
+          </small>
         </div>
       </section>
 
-      <div className="dashboard-lower-grid">
-        <section className="dashboard-panel anomaly-panel">
-          <div className="section-heading">
+      <div className="overview-grid">
+        <section className="panel-surface overview-chart-panel">
+          <div className="panel-header">
             <div>
-              <div className="section-title"><BrainCircuit size={17} /><h2>AI Anomaly Stream</h2></div>
-              <p>Recent anomaly detections from the API</p>
+              <h2>Latensi Seluruh Target</h2>
+              <p>Perbandingan waktu respons probe langsung dari Prometheus.</p>
             </div>
-            <span className="live-tag"><span></span>LIVE</span>
-          </div>
-          <div className="anomaly-list">
-            {recentAnomalies.map((anomaly) => (
-              <div className="anomaly-item" key={anomaly.id}>
-                <div className={`anomaly-icon ${anomaly.severity.toLowerCase()}`}><BrainCircuit size={17} /></div>
-                <div className="anomaly-content">
-                  <div className="anomaly-title-row">
-                    <h3>{anomaly.title}</h3>
-                    <span className={`severity-badge ${anomaly.severity.toLowerCase()}`}>{anomaly.severity}</span>
-                  </div>
-                  <span className="anomaly-target">{anomaly.target}</span>
-                  <p>{anomaly.description}</p>
-                  <span className="anomaly-time"><Clock size={11} />{anomaly.time}</span>
-                </div>
+            <div className="chart-toolbar">
+              <div className="segmented-control">
+                {RANGES.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    className={chartRange === item ? "active" : ""}
+                    onClick={() => setChartRange(item)}
+                  >
+                    {item.toUpperCase()}
+                  </button>
+                ))}
               </div>
-            ))}
-            {recentAnomalies.length === 0 && <div className="empty-table">No anomaly detections.</div>}
+            </div>
           </div>
-          <button className="panel-footer-button" onClick={onViewAnomalies}>View all anomalies <ArrowUpRight size={14} /></button>
+
+          <NetworkChart targets={targets} range={chartRange} compareMode compact />
+
+          <div className="panel-footer">
+            <button type="button" className="text-link-button" onClick={onViewTargets}>
+              Buka analitik Network Targets <ArrowUpRight size={14} weight="regular" />
+            </button>
+          </div>
         </section>
 
-        <section className="dashboard-panel incidents-panel">
-          <div className="section-heading">
-            <div>
-              <div className="section-title"><AlertTriangle size={17} /><h2>Incidents</h2></div>
-              <p>Network issues that require attention</p>
-            </div>
-            <span className="incident-count">{String(activeIncidents.length).padStart(2, "0")} ACTIVE</span>
-          </div>
-          <div className="incident-list">
-            {activeIncidents.slice(0, 5).map((incident) => (
-              <div className="incident-item" key={incident.id}>
-                <div className="incident-main">
-                  <div className="incident-icon"><AlertTriangle size={17} /></div>
-                  <div className="incident-info"><h3>{incident.title}</h3><span>{incident.target}</span></div>
-                  <span className={`severity-badge ${incident.priority.toLowerCase()}`}>{incident.priority}</span>
-                </div>
-                <div className="incident-details">
-                  <span>{incident.incidentType}</span>
-                  <span className="incident-status">{incident.status}</span>
-                  <span className="incident-time">{incident.created}</span>
-                </div>
-                <span className="incident-id">{incident.id}</span>
+        <div className="overview-side-stack">
+          <section className="panel-surface">
+            <div className="panel-header">
+              <div>
+                <h2>Insiden Aktif</h2>
+                <p>Gangguan jaringan yang menunggu penanganan.</p>
               </div>
-            ))}
-            {activeIncidents.length === 0 && <div className="empty-table">No active incidents.</div>}
-          </div>
-          <button className="panel-footer-button" onClick={onViewIncidents}>View all incidents <ArrowUpRight size={14} /></button>
-        </section>
+              <span className="count-chip">{activeIncidents.length}</span>
+            </div>
+
+            <div className="compact-list">
+              {activeIncidents.slice(0, 4).map((incident) => (
+                <div className="compact-row" key={incident.id}>
+                  <div className="compact-row-icon warn">
+                    <Warning size={15} weight="regular" />
+                  </div>
+                  <div className="compact-row-body">
+                    <div className="compact-row-top">
+                      <strong>{incident.title}</strong>
+                      <span className={`severity-badge ${incident.priority.toLowerCase()}`}>
+                        {incident.priority}
+                      </span>
+                    </div>
+                    <span>{incident.target} · {incident.status}</span>
+                  </div>
+                </div>
+              ))}
+              {activeIncidents.length === 0 && (
+                <div className="empty-inline">
+                  {apiCapabilities.incidents === false
+                    ? "Endpoint /api/incidents belum aktif di backend."
+                    : "Tidak ada insiden aktif."}
+                </div>
+              )}
+            </div>
+
+            <div className="panel-footer">
+              <button type="button" className="text-link-button" onClick={onViewIncidents}>
+                Lihat semua insiden <ArrowUpRight size={14} weight="regular" />
+              </button>
+            </div>
+          </section>
+
+          <section className="panel-surface">
+            <div className="panel-header">
+              <div>
+                <h2>Deteksi Anomali</h2>
+                <p>Hasil analisis model Isolation Forest terbaru.</p>
+              </div>
+            </div>
+
+            <div className="compact-list">
+              {recentAnomalies.map((anomaly) => (
+                <div className="compact-row" key={anomaly.id}>
+                  <div className="compact-row-icon accent">
+                    <Brain size={15} weight="regular" />
+                  </div>
+                  <div className="compact-row-body">
+                    <div className="compact-row-top">
+                      <strong>{anomaly.title}</strong>
+                      <span className={`severity-badge ${anomaly.severity.toLowerCase()}`}>
+                        {anomaly.severity}
+                      </span>
+                    </div>
+                    <span>{anomaly.target} · {anomaly.time}</span>
+                  </div>
+                </div>
+              ))}
+              {recentAnomalies.length === 0 && (
+                <div className="empty-inline">
+                  {apiCapabilities.anomalies === false
+                    ? "Endpoint /api/detection-results belum aktif di backend."
+                    : "Belum ada anomali terdeteksi."}
+                </div>
+              )}
+            </div>
+
+            <div className="panel-footer">
+              <button type="button" className="text-link-button" onClick={onViewAnomalies}>
+                Buka AI Anomalies <ArrowUpRight size={14} weight="regular" />
+              </button>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   );

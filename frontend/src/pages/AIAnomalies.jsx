@@ -1,250 +1,233 @@
-import { useState, useEffect } from "react";
-import { BrainCircuit, Search, Activity, AlertTriangle, ShieldCheck, Clock, ArrowUpRight, Zap, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  ArrowUpRight,
+  Brain,
+  Clock,
+  MagnifyingGlass,
+  Pulse,
+  X,
+} from "@phosphor-icons/react";
 
-function AIAnomalies({ anomalies = [] }) {
+function AIAnomalies({ anomalies = [], apiAvailable = true }) {
   const [search, setSearch] = useState("");
   const [severityFilter, setSeverityFilter] = useState("All");
   const [selectedAnomaly, setSelectedAnomaly] = useState(null);
 
   const filteredAnomalies = anomalies.filter((anomaly) => {
     const searchText = search.toLowerCase();
-
-    const matchesSearch = anomaly.title.toLowerCase().includes(searchText) || anomaly.target.toLowerCase().includes(searchText) || anomaly.id.toLowerCase().includes(searchText);
-
+    const matchesSearch =
+      anomaly.title.toLowerCase().includes(searchText) ||
+      anomaly.target.toLowerCase().includes(searchText) ||
+      anomaly.id.toLowerCase().includes(searchText);
     const matchesSeverity = severityFilter === "All" || anomaly.severity === severityFilter;
-
     return matchesSearch && matchesSeverity;
   });
 
   const linkedCount = anomalies.filter((item) => item.incidentId).length;
   const modelCount = new Set(anomalies.map((item) => item.modelName)).size;
 
-  const scores = anomalies.map((item) => item.anomalyScore).filter((value) => Number.isFinite(value));
-  const averageScore = scores.length > 0 ? (scores.reduce((total, value) => total + value, 0) / scores.length).toFixed(3) : "—";
-
-  const openDetail = (anomaly) => {
-    setSelectedAnomaly(anomaly);
-  };
-
-  const closeDetail = () => {
-    setSelectedAnomaly(null);
-  };
+  const scores = anomalies
+    .map((item) => item.anomalyScore)
+    .filter((value) => Number.isFinite(value));
+  const averageScore =
+    scores.length > 0
+      ? (scores.reduce((total, value) => total + value, 0) / scores.length).toFixed(3)
+      : "—";
 
   useEffect(() => {
     const handleEscape = (event) => {
       if (event.key === "Escape") {
-        closeDetail();
+        setSelectedAnomaly(null);
       }
     };
-
     window.addEventListener("keydown", handleEscape);
-
-    return () => {
-      window.removeEventListener("keydown", handleEscape);
-    };
+    return () => window.removeEventListener("keydown", handleEscape);
   }, []);
 
   return (
     <div className="page-container">
       <div className="page-heading">
         <div>
-          <div className="eyebrow">INTELLIGENCE / DETECTION</div>
           <h1>AI Anomalies</h1>
-          <p>AI-powered detection results returned by the MONETA backend.</p>
+          <p>Hasil deteksi anomali dari model Isolation Forest yang dikirim ke backend.</p>
         </div>
-
-        <span className="ai-engine-status">
-          <span></span>
-          AI ENGINE ACTIVE
+        <span className={`source-chip ${apiAvailable ? "ok" : "muted"}`}>
+          {apiAvailable ? "API Deteksi Aktif" : "API Deteksi Belum Aktif"}
         </span>
       </div>
 
-      <div className="target-summary-grid">
-        <div className="target-summary-card">
-          <div className="target-summary-icon purple">
-            <BrainCircuit size={19} />
-          </div>
-          <div>
-            <p>Total Detections</p>
-            <h2>{anomalies.length}</h2>
-          </div>
+      {!apiAvailable && (
+        <div className="inline-notice" role="status">
+          <Pulse size={16} weight="regular" />
+          <span>
+            Endpoint <code>/api/detection-results</code> belum tersedia di <code>moneta-backend</code>. Hasil deteksi AI akan muncul otomatis setelah endpoint diaktifkan.
+          </span>
         </div>
+      )}
 
-        <div className="target-summary-card">
-          <div className="target-summary-icon red">
-            <AlertTriangle size={19} />
-          </div>
-          <div>
-            <p>Linked to Incidents</p>
-            <h2>{linkedCount}</h2>
-          </div>
+      <section className="summary-strip">
+        <div className="summary-cell">
+          <span>Total Deteksi</span>
+          <strong>{anomalies.length}</strong>
         </div>
-
-        <div className="target-summary-card">
-          <div className="target-summary-icon orange">
-            <Activity size={19} />
-          </div>
-          <div>
-            <p>Models</p>
-            <h2>{modelCount}</h2>
-          </div>
+        <div className="summary-cell">
+          <span>Terhubung ke Insiden</span>
+          <strong>{linkedCount}</strong>
         </div>
-
-        <div className="target-summary-card">
-          <div className="target-summary-icon green">
-            <ShieldCheck size={19} />
-          </div>
-          <div>
-            <p>Avg. Anomaly Score</p>
-            <h2>
-              {averageScore}
-            </h2>
-          </div>
+        <div className="summary-cell">
+          <span>Model Aktif</span>
+          <strong>{modelCount}</strong>
         </div>
-      </div>
+        <div className="summary-cell">
+          <span>Rata-rata Skor</span>
+          <strong>{averageScore}</strong>
+        </div>
+      </section>
 
-      <section className="dashboard-panel anomaly-page-panel">
+      <section className="panel-surface">
         <div className="panel-header">
           <div>
-            <h2>Detection Stream</h2>
-            <p>Recently detected network anomalies.</p>
+            <h2>Daftar Deteksi Anomali</h2>
+            <p>Riwayat hasil analisis metrik jaringan berdasarkan skor anomali.</p>
           </div>
-          <span className="panel-tag">AI MONITORING</span>
         </div>
 
         <div className="target-toolbar">
-          <div className="target-search">
-            <Search size={16} />
-            <input type="text" placeholder="Search anomaly, target, or ID..." value={search} onChange={(event) => setSearch(event.target.value)} />
-          </div>
+          <label className="target-search">
+            <MagnifyingGlass size={15} weight="regular" />
+            <input
+              type="search"
+              placeholder="Cari anomali, target, atau ID..."
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
 
-          <div className="target-filters">
+          <div className="segmented-control">
             {["All", "Critical", "High", "Medium", "Low", "Unclassified"].map((item) => (
-              <button key={item} className={severityFilter === item ? "active" : ""} onClick={() => setSeverityFilter(item)}>
+              <button
+                key={item}
+                type="button"
+                className={severityFilter === item ? "active" : ""}
+                onClick={() => setSeverityFilter(item)}
+              >
                 {item}
               </button>
             ))}
           </div>
         </div>
 
-        <div className="anomaly-page-list">
+        <div className="stream-list">
           {filteredAnomalies.map((anomaly) => (
-            <article className="anomaly-page-item" key={anomaly.id}>
-              <div className={`anomaly-page-icon ${anomaly.severity.toLowerCase()}`}>
-                <BrainCircuit size={20} />
+            <article className="stream-item" key={anomaly.id}>
+              <div className={`stream-icon ${anomaly.severity.toLowerCase()}`}>
+                <Brain size={18} weight="regular" />
               </div>
 
-              <div className="anomaly-page-content">
-                <div className="anomaly-page-top">
+              <div className="stream-content">
+                <div className="stream-top">
                   <div>
-                    <span className="anomaly-id">{anomaly.modelName} · {anomaly.modelVersion}</span>
+                    <span className="mono-sub">
+                      {anomaly.modelName} · {anomaly.modelVersion}
+                    </span>
                     <h3>{anomaly.title}</h3>
                   </div>
-
-                  <span className={`severity-badge ${anomaly.severity.toLowerCase()}`}>{anomaly.severity}</span>
+                  <span className={`severity-badge ${anomaly.severity.toLowerCase()}`}>
+                    {anomaly.severity}
+                  </span>
                 </div>
 
                 <p>{anomaly.description}</p>
 
-                <div className="anomaly-page-meta">
+                <div className="stream-meta">
                   <span>
-                    <Activity size={13} />
+                    <Pulse size={13} weight="regular" />
                     {anomaly.target}
                   </span>
-
                   <span>
-                    <Clock size={13} />
+                    <Clock size={13} weight="regular" />
                     {anomaly.time}
                   </span>
-
-                  <span className="anomaly-category">{anomaly.category}</span>
+                  <span className="probe-type">{anomaly.category}</span>
                 </div>
               </div>
 
-              <button className="table-action" title="View anomaly details" onClick={() => openDetail(anomaly)}>
-                <ArrowUpRight size={17} />
+              <button
+                type="button"
+                className="table-action"
+                title="Detail anomali"
+                aria-label={`Detail ${anomaly.title}`}
+                onClick={() => setSelectedAnomaly(anomaly)}
+              >
+                <ArrowUpRight size={17} weight="regular" />
               </button>
             </article>
           ))}
 
-          {filteredAnomalies.length === 0 && <div className="empty-table">No anomalies found.</div>}
-        </div>
-
-        <div className="ai-insight">
-          <Zap size={17} />
-          <div>
-            <strong>AI Detection Insight</strong>
-            <p>Data berasal dari endpoint detection-results dan menampilkan score yang dikembalikan backend.</p>
-          </div>
+          {filteredAnomalies.length === 0 && (
+            <div className="empty-table">Belum ada data deteksi anomali.</div>
+          )}
         </div>
       </section>
 
       {selectedAnomaly && (
-        <div className="detail-overlay" onClick={closeDetail}>
-          <div className="detail-modal" onClick={(event) => event.stopPropagation()}>
-            <div className="detail-modal-header">
+        <div className="drawer-overlay" onClick={() => setSelectedAnomaly(null)}>
+          <aside
+            className="detail-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="anomaly-drawer-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="detail-drawer-header">
               <div>
-                <h2>Anomaly Details</h2>
+                <h2 id="anomaly-drawer-title">{selectedAnomaly.title}</h2>
                 <p>{selectedAnomaly.id}</p>
               </div>
-
-              <button className="detail-close-button" onClick={closeDetail} title="Close">
-                <X size={19} />
+              <button
+                type="button"
+                className="detail-close-button"
+                onClick={() => setSelectedAnomaly(null)}
+                aria-label="Tutup panel"
+              >
+                <X size={18} weight="regular" />
               </button>
             </div>
 
-            <div className="detail-main-info">
-              <div className="detail-large-icon">
-                <BrainCircuit size={25} />
-              </div>
-
-              <div>
-                <h3>{selectedAnomaly.title}</h3>
-                <p>{selectedAnomaly.target}</p>
-              </div>
-
-              <span className={`severity-badge ${selectedAnomaly.severity.toLowerCase()}`}>{selectedAnomaly.severity}</span>
-            </div>
-
             <div className="detail-grid">
-              <div className="detail-grid-item">
-                <span>Anomaly ID</span>
-                <strong>{selectedAnomaly.modelName} {selectedAnomaly.modelVersion}</strong>
+              <div>
+                <span>Model</span>
+                <strong>
+                  {selectedAnomaly.modelName} {selectedAnomaly.modelVersion}
+                </strong>
               </div>
-              <div className="detail-grid-item">
+              <div>
                 <span>Target</span>
                 <strong>{selectedAnomaly.target}</strong>
               </div>
-              <div className="detail-grid-item">
-                <span>Severity</span>
+              <div>
+                <span>Keparahan</span>
                 <strong>{selectedAnomaly.severity}</strong>
               </div>
-              <div className="detail-grid-item">
-                <span>Category</span>
-                <strong>{selectedAnomaly.category}</strong>
-              </div>
-              <div className="detail-grid-item">
-                <span>Anomaly Score</span>
+              <div>
+                <span>Skor Anomali</span>
                 <strong>{selectedAnomaly.anomalyScore ?? "—"}</strong>
               </div>
-              <div className="detail-grid-item">
-                <span>Detected Value</span>
-                <strong>{selectedAnomaly.value}</strong>
+              <div>
+                <span>Kategori</span>
+                <strong>{selectedAnomaly.category}</strong>
               </div>
-              <div className="detail-grid-item">
-                <span>Time</span>
+              <div>
+                <span>Waktu Deteksi</span>
                 <strong>{selectedAnomaly.time}</strong>
-              </div>
-              <div className="detail-grid-item">
-                <span>Description</span>
-                <strong>{selectedAnomaly.description}</strong>
               </div>
             </div>
 
-            <div className="detail-modal-actions">
-              <span>{selectedAnomaly.incidentId ? "Linked incident" : "No linked incident"}</span>
+            <div className="detail-meta-block">
+              <span>Keterangan</span>
+              <p>{selectedAnomaly.description}</p>
             </div>
-          </div>
+          </aside>
         </div>
       )}
     </div>

@@ -11,23 +11,34 @@ import Profile from "./pages/Myprofile";
 import Login from "./pages/Login";
 import { getCurrentUser, login, logout } from "./services/authService";
 import { getDashboardSummary } from "./services/dashboardService";
-import { createMonitoringTarget, deleteMonitoringTarget, getMonitoringTargets, updateMonitoringTarget, updateMonitoringTargetStatus } from "./services/monitoringTargetService";
+import {
+  createMonitoringTarget,
+  deleteMonitoringTarget,
+  getMonitoringTargetsWithMeta,
+  updateMonitoringTarget,
+  updateMonitoringTargetStatus,
+} from "./services/monitoringTargetService";
 import { addIncidentNote, getIncidents, updateIncidentStatus } from "./services/incidentService";
 import { getAnomalies } from "./services/detectionResultService";
+import { checkPrometheusReady } from "./services/prometheusService";
 
-const getErrorMessage = (error) => error.response?.data?.message || error.message || "Terjadi kesalahan saat menghubungi API.";
+const getErrorMessage = (error) =>
+  error?.response?.data?.message || error?.message || "Terjadi kesalahan saat menghubungi API.";
 
 const formatDate = (value) => {
   if (!value) return "—";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString("id-ID");
 };
 
-const titleCase = (value = "") => value.toLowerCase().replace(/(^|_)\w/g, (letter) => letter.replace("_", " ").toUpperCase());
+const titleCase = (value = "") =>
+  value
+    .toLowerCase()
+    .replace(/(^|_)\w/g, (letter) => letter.replace("_", " ").toUpperCase());
 
 const normalizeTarget = (target) => ({
   ...target,
-  type: target.probeType,
+  type: target.probeType || target.type,
   status: target.isActive ? "Active" : "Paused",
 });
 
@@ -49,7 +60,9 @@ const normalizeAnomaly = (result) => {
     ...result,
     title: incident?.title || `${result.modelName} detection`,
     target: result.target?.name || result.targetName || result.targetAddress || "—",
-    description: incident?.description || `Anomaly detected by ${result.modelName} (${result.modelVersion}).`,
+    description:
+      incident?.description ||
+      `Anomali terdeteksi oleh ${result.modelName} (${result.modelVersion}).`,
     severity: titleCase(incident?.severity || "Unclassified"),
     category: result.targetProbeType || result.target?.probeType || result.modelName,
     time: formatDate(result.windowEnd || result.createdAt),
@@ -71,20 +84,103 @@ function App() {
   const [hasLoadedData, setHasLoadedData] = useState(false);
   const [summary, setSummary] = useState(null);
   const [targets, setTargets] = useState([]);
+  const [targetSource, setTargetSource] = useState("prometheus");
+  const [prometheusConnected, setPrometheusConnected] = useState(false);
+  const [apiCapabilities, setApiCapabilities] = useState({
+    dashboard: true,
+    targets: true,
+    incidents: true,
+    anomalies: true,
+  });
   const [incidents, setIncidents] = useState([]);
   const [anomalies, setAnomalies] = useState([]);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(() => {
+    try {
+      return window.localStorage.getItem("moneta.notifications") !== "off";
+    } catch {
+      return true;
+    }
+  });
+
+  const toggleNotifications = () => {
+    setNotificationsEnabled((previous) => {
+      const next = !previous;
+      try {
+        window.localStorage.setItem("moneta.notifications", next ? "on" : "off");
+      } catch {
+        // preferensi hanya bertahan selama sesi aktif jika storage diblokir
+      }
+      return next;
+    });
+  };
 
   const loadData = useCallback(async () => {
     setLoadingData(true);
     setPageError("");
 
     try {
-      const [dashboardResponse, targetData, incidentData, anomalyData] = await Promise.all([getDashboardSummary(), getMonitoringTargets(), getIncidents(), getAnomalies()]);
+      const [dashboardRes, targetRes, incidentRes, anomalyRes, promOk] = await Promise.allSettled([
+        getDashboardSummary(),
+        getMonitoringTargetsWithMeta(),
+        getIncidents(),
+        getAnomalies(),
+        checkPrometheusReady(),
+      ]);
 
-      setSummary(dashboardResponse.data);
-      setTargets(targetData.map(normalizeTarget));
-      setIncidents(incidentData.map(normalizeIncident));
-      setAnomalies(anomalyData.map(normalizeAnomaly));
+      const settledErrors = [dashboardRes, targetRes, incidentRes, anomalyRes]
+        .filter((res) => res.status === "rejected")
+        .map((res) => res.reason);
+
+      if (settledErrors.some((err) => err?.response?.status === 401)) {
+        setUser(null);
+        setAuthStatus("signed-out");
+        return false;
+      }
+
+      const promAvailable = promOk.status === "fulfilled" ? promOk.value : false;
+      setPrometheusConnected(promAvailable);
+
+      const nextCaps = {
+        dashboard: dashboardRes.status === "fulfilled",
+        targets:
+          targetRes.status === "fulfilled" ? targetRes.value.apiAvailable : false,
+        incidents: incidentRes.status === "fulfilled",
+        anomalies: anomalyRes.status === "fulfilled",
+      };
+      setApiCapabilities(nextCaps);
+
+      if (dashboardRes.status === "fulfilled") {
+        setSummary(dashboardRes.value.data);
+      } else {
+        setSummary(null);
+      }
+
+      if (targetRes.status === "fulfilled") {
+        setTargets(targetRes.value.items.map(normalizeTarget));
+        setTargetSource(targetRes.value.source);
+      } else {
+        setTargets([]);
+      }
+
+      if (incidentRes.status === "fulfilled") {
+        setIncidents(incidentRes.value.map(normalizeIncident));
+      } else {
+        setIncidents([]);
+      }
+
+      if (anomalyRes.status === "fulfilled") {
+        setAnomalies(anomalyRes.value.map(normalizeAnomaly));
+      } else {
+        setAnomalies([]);
+      }
+
+      const unexpectedFailure = settledErrors.find(
+        (err) => err?.response?.status !== 404 && err?.response?.status !== 502,
+      );
+      if (unexpectedFailure) {
+        setPageError(getErrorMessage(unexpectedFailure));
+      }
+
       setHasLoadedData(true);
       return true;
     } catch (error) {
@@ -165,7 +261,11 @@ function App() {
     } catch (error) {
       const message = getErrorMessage(error);
       const refreshed = await loadData();
-      setPageError(refreshed ? message : `${message} Data mungkin belum tersinkron karena pemuatan ulang gagal.`);
+      setPageError(
+        refreshed
+          ? message
+          : `${message} Data mungkin belum tersinkron karena pemuatan ulang gagal.`,
+      );
       return false;
     }
   };
@@ -211,18 +311,26 @@ function App() {
 
   if (authStatus === "checking" || authStatus === "error") {
     return (
-      <main className="auth-page">
-        <section className="auth-card" role="status">
-          <div className="auth-brand">MONETA</div>
-          <h1>{authStatus === "checking" ? "Connecting to MONETA..." : "API unavailable"}</h1>
+      <main className="auth-status-page">
+        <section className="auth-status-card" role="status">
+          <div className="auth-status-mark">MONETA</div>
+          <h1>
+            {authStatus === "checking"
+              ? "Menghubungkan ke layanan MONETA..."
+              : "Layanan API tidak terjangkau"}
+          </h1>
           {authError && (
-            <div className="auth-error" role="alert">
+            <div className="inline-error" role="alert">
               {authError}
             </div>
           )}
           {authStatus === "error" && (
-            <button className="primary-button auth-submit" onClick={() => window.location.reload()}>
-              Retry connection
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => window.location.reload()}
+            >
+              Coba sambungkan ulang
             </button>
           )}
         </section>
@@ -234,6 +342,28 @@ function App() {
     return <Login onLogin={handleLogin} error={authError} loading={authLoading} />;
   }
 
+  const notifications = [
+    ...incidents
+      .filter((incident) => incident.apiStatus === "OPEN" || incident.apiStatus === "INVESTIGATING")
+      .slice(0, 5)
+      .map((incident) => ({
+        key: `incident-${incident.id}`,
+        kind: "incident",
+        page: "incidents",
+        title: incident.title,
+        target: incident.target,
+        detail: `${incident.priority} · ${incident.status}`,
+      })),
+    ...anomalies.slice(0, 3).map((anomaly) => ({
+      key: `anomaly-${anomaly.id}`,
+      kind: "anomaly",
+      page: "anomalies",
+      title: anomaly.title,
+      target: anomaly.target,
+      detail: anomaly.time,
+    })),
+  ];
+
   const renderPage = () => {
     switch (activePage) {
       case "overview":
@@ -243,21 +373,55 @@ function App() {
             targets={targets}
             incidents={incidents}
             anomalies={anomalies}
+            prometheusConnected={prometheusConnected}
+            apiCapabilities={apiCapabilities}
             onAddTarget={() => openAddPage("add-target")}
+            onViewTargets={() => setActivePage("targets")}
             onViewIncidents={() => setActivePage("incidents")}
             onViewAnomalies={() => setActivePage("anomalies")}
           />
         );
       case "targets":
-        return <NetworkTargets targets={targets} onAddTarget={() => openAddPage("add-target")} onUpdateTarget={handleUpdateTarget} onDeleteTarget={handleDeleteTarget} />;
+        return (
+          <NetworkTargets
+            targets={targets}
+            apiAvailable={apiCapabilities.targets}
+            targetSource={targetSource}
+            onAddTarget={() => openAddPage("add-target")}
+            onUpdateTarget={handleUpdateTarget}
+            onDeleteTarget={handleDeleteTarget}
+            onRefresh={loadData}
+          />
+        );
       case "anomalies":
-        return <AIAnomalies anomalies={anomalies} />;
+        return (
+          <AIAnomalies
+            anomalies={anomalies}
+            apiAvailable={apiCapabilities.anomalies}
+          />
+        );
       case "log-detection":
-        return <LogDetection anomalies={anomalies} />;
+        return (
+          <LogDetection
+            anomalies={anomalies}
+            apiAvailable={apiCapabilities.anomalies}
+          />
+        );
       case "incidents":
-        return <Incidents incidents={incidents} onUpdateIncident={handleUpdateIncident} />;
+        return (
+          <Incidents
+            incidents={incidents}
+            apiAvailable={apiCapabilities.incidents}
+            onUpdateIncident={handleUpdateIncident}
+          />
+        );
       case "add-target":
-        return <AddTarget onCancel={() => setActivePage(returnPage)} onSubmit={handleAddTarget} />;
+        return (
+          <AddTarget
+            onCancel={() => setActivePage(returnPage)}
+            onSubmit={handleAddTarget}
+          />
+        );
       case "profile":
         return <Profile user={user} onCancel={() => setActivePage(returnPage)} />;
       default:
@@ -267,22 +431,43 @@ function App() {
 
   return (
     <div className="app-container">
-      <Sidebar activePage={activePage} setActivePage={setActivePage} isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} user={user} />
+      <Sidebar
+        activePage={activePage}
+        setActivePage={setActivePage}
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        user={user}
+        targetCount={targets.length}
+        prometheusConnected={prometheusConnected}
+      />
 
       <div className="main-content">
-        <Header activePage={activePage} user={user} onNavigate={openAddPage} onLogout={handleLogout} onMenuClick={() => setSidebarOpen(true)} />
+        <Header
+          activePage={activePage}
+          user={user}
+          prometheusConnected={prometheusConnected}
+          onNavigate={openAddPage}
+          onSelectPage={setActivePage}
+          onLogout={handleLogout}
+          notifications={notifications}
+          notificationsEnabled={notificationsEnabled}
+          onToggleNotifications={toggleNotifications}
+          onMenuClick={() => setSidebarOpen(true)}
+        />
         <main className="page-content">
           {pageError && (
-            <div className="api-error" role="alert">
+            <div className="inline-error page-alert" role="alert">
               <span>{pageError}</span>
-              <button type="button" onClick={loadData}>
-                Retry
+              <button type="button" className="secondary-button" onClick={loadData}>
+                Coba lagi
               </button>
             </div>
           )}
           {loadingData && !hasLoadedData ? (
-            <div className="api-loading" role="status">
-              Loading data from MONETA API...
+            <div className="loading-skeleton-stack" role="status" aria-label="Memuat data MONETA">
+              <div className="skeleton-bar skeleton-title" />
+              <div className="skeleton-bar skeleton-panel" />
+              <div className="skeleton-bar skeleton-table" />
             </div>
           ) : (
             renderPage()

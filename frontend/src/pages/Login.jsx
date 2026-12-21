@@ -1,13 +1,13 @@
 import { useState } from "react";
 import {
-  Activity,
   ArrowRight,
   Eye,
-  EyeOff,
-  LockKeyhole,
+  EyeSlash,
+  LockKey,
+  Pulse,
   ShieldCheck,
-  UserRound,
-} from "lucide-react";
+  User,
+} from "@phosphor-icons/react";
 import "./Login.css";
 
 function Login({ onLogin, error, loading }) {
@@ -23,47 +23,45 @@ function Login({ onLogin, error, loading }) {
   return (
     <main className="auth-page">
       <div className="auth-shell">
-        <section className="auth-showcase" aria-label="Tentang MONETA">
-          <a className="auth-logo" href="/" aria-label="MONETA beranda">
-            <span className="auth-logo-mark"><Activity size={21} /></span>
+        <section className="auth-showcase" aria-label="Ringkasan platform MONETA">
+          <a className="auth-logo" href="/" aria-label="MONETA">
+            <span className="auth-logo-mark">
+              <Pulse size={18} weight="bold" />
+            </span>
             <span>MONETA</span>
           </a>
 
           <div className="auth-showcase-copy">
-            <span className="auth-kicker"><span /> NETWORK OPERATIONS</span>
-            <h1>Jaringan terpantau.<br /><span>Gangguan terdeteksi.</span></h1>
+            <h1>Pemantauan jaringan dan deteksi anomali dalam satu konsol.</h1>
             <p>
-              Satu ruang kerja untuk memantau target, memahami anomali, dan
-              menangani insiden jaringan.
+              Pantau latensi probe HTTP, ICMP, dan TCP dari Prometheus serta tinjau
+              indikasi gangguan jaringan secara terstruktur.
             </p>
           </div>
 
           <div className="auth-showcase-footer">
-            <ShieldCheck size={16} />
-            <span>Akses terlindungi dengan autentikasi MONETA</span>
+            <ShieldCheck size={16} weight="regular" />
+            <span>Autentikasi sesi terlindungi melalui cookie HttpOnly backend</span>
           </div>
-          <div className="auth-orbit auth-orbit-one" />
-          <div className="auth-orbit auth-orbit-two" />
-          <div className="auth-orbit auth-orbit-three" />
         </section>
 
         <section className="auth-panel">
           <div className="auth-form-wrap">
             <div className="auth-mobile-brand">
-              <span className="auth-logo-mark"><Activity size={21} /></span>
+              <span className="auth-logo-mark">
+                <Pulse size={18} weight="bold" />
+              </span>
               <span>MONETA</span>
             </div>
 
-            <span className="auth-form-kicker">SELAMAT DATANG KEMBALI</span>
-            <h2>Masuk ke akun Anda</h2>
+            <h2>Masuk ke MONETA</h2>
             <p className="auth-form-description">
-              Masukkan kredensial untuk melanjutkan ke dashboard monitoring.
+              Gunakan akun administrator untuk mengakses dashboard monitoring.
             </p>
 
             <form className="auth-form" onSubmit={handleSubmit}>
               {error && (
                 <div className="auth-error" role="alert" aria-live="polite">
-                  <span className="auth-error-mark">!</span>
                   <span>{error}</span>
                 </div>
               )}
@@ -71,7 +69,7 @@ function Login({ onLogin, error, loading }) {
               <label className="auth-field" htmlFor="login-username">
                 <span className="auth-label-text">Username</span>
                 <span className="auth-input-wrap">
-                  <UserRound size={18} aria-hidden="true" />
+                  <User size={17} weight="regular" aria-hidden="true" />
                   <input
                     id="login-username"
                     name="username"
@@ -91,7 +89,7 @@ function Login({ onLogin, error, loading }) {
               <label className="auth-field" htmlFor="login-password">
                 <span className="auth-label-text">Password</span>
                 <span className="auth-input-wrap">
-                  <LockKeyhole size={18} aria-hidden="true" />
+                  <LockKey size={17} weight="regular" aria-hidden="true" />
                   <input
                     id="login-password"
                     name="password"
@@ -111,24 +109,24 @@ function Login({ onLogin, error, loading }) {
                     aria-pressed={showPassword}
                     disabled={loading}
                   >
-                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                    {showPassword ? <EyeSlash size={16} /> : <Eye size={16} />}
                   </button>
                 </span>
               </label>
 
               <button className="auth-submit" type="submit" disabled={loading}>
-                <span>{loading ? "Sedang masuk..." : "Masuk ke MONETA"}</span>
-                {loading ? <span className="auth-spinner" aria-hidden="true" /> : <ArrowRight size={18} />}
+                <span>{loading ? "Memverifikasi..." : "Masuk"}</span>
+                {loading ? (
+                  <span className="auth-spinner" aria-hidden="true" />
+                ) : (
+                  <ArrowRight size={16} weight="bold" />
+                )}
               </button>
-              <p className="auth-secure-note">
-                <ShieldCheck size={14} />
-                Sesi Anda diamankan melalui koneksi backend.
-              </p>
             </form>
           </div>
 
           <footer className="auth-panel-footer">
-            MONETA <span>·</span> NETWORK INTELLIGENCE
+            MONETA · Network Monitoring &amp; Anomaly Detection
           </footer>
         </section>
       </div>

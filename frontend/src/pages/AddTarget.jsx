@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Network, Save } from "lucide-react";
+import { ArrowLeft, FloppyDisk, HardDrives } from "@phosphor-icons/react";
 
 function AddTarget({ onCancel, onSubmit }) {
   const [form, setForm] = useState({
@@ -11,16 +11,18 @@ function AddTarget({ onCancel, onSubmit }) {
     description: "",
   });
   const [saving, setSaving] = useState(false);
+  const [validationError, setValidationError] = useState("");
 
-  const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+  const handleChange = (event) => {
+    setForm({ ...form, [event.target.name]: event.target.value });
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setValidationError("");
 
     if (!form.name.trim() || !form.address.trim()) {
-      alert("Nama target dan alamat wajib diisi.");
+      setValidationError("Nama target dan alamat endpoint wajib diisi.");
       return;
     }
 
@@ -34,45 +36,62 @@ function AddTarget({ onCancel, onSubmit }) {
       if (!saved) setSaving(false);
     } catch (error) {
       setSaving(false);
-      throw error;
+      setValidationError(error?.message || "Gagal menyimpan target.");
     }
   };
 
   return (
     <div className="form-page">
-      <button className="back-button" onClick={onCancel}>
-        <ArrowLeft size={17} /> Back
+      <button type="button" className="secondary-button back-button" onClick={onCancel}>
+        <ArrowLeft size={16} weight="regular" /> Kembali
       </button>
 
       <div className="form-page-heading">
         <div className="form-icon">
-          <Network size={23} />
+          <HardDrives size={22} weight="regular" />
         </div>
         <div>
-          <span className="page-eyebrow">NETWORK MANAGEMENT</span>
-          <h1>Add Network Target</h1>
-          <p>Daftarkan endpoint yang dapat dijangkau oleh monitoring backend.</p>
+          <h1>Tambah Network Target</h1>
+          <p>Daftarkan endpoint jaringan baru agar dipantau oleh Blackbox Exporter dan Prometheus.</p>
         </div>
       </div>
 
-      <form className="data-form" onSubmit={handleSubmit}>
+      <form className="panel-surface data-form" onSubmit={handleSubmit}>
         <div className="form-section">
-          <h3>Target Information</h3>
-          <p>Alamat harus sesuai dengan jenis probe dan dapat dijangkau dari backend.</p>
+          <h3>Konfigurasi Endpoint</h3>
+          <p>Sesuaikan alamat dengan jenis probe yang dipilih.</p>
+
+          {validationError && (
+            <div className="inline-error" role="alert">
+              {validationError}
+            </div>
+          )}
 
           <div className="form-grid">
             <label className="form-field">
-              Target Name *
-              <input name="name" value={form.name} onChange={handleChange} placeholder="e.g. Main Production Server" required />
+              Nama Target
+              <input
+                name="name"
+                value={form.name}
+                onChange={handleChange}
+                placeholder="Contoh: Server Portal Akademik"
+                required
+              />
             </label>
 
             <label className="form-field">
-              Address *
-              <input name="address" value={form.address} onChange={handleChange} placeholder="hostname / IP; HTTP(S) URL; atau host:port untuk TCP" required />
+              Alamat / URL / Host:Port
+              <input
+                name="address"
+                value={form.address}
+                onChange={handleChange}
+                placeholder="https://example.org/ atau 10.0.0.1 atau host:443"
+                required
+              />
             </label>
 
             <label className="form-field">
-              Probe Type *
+              Protokol Probe
               <select name="probeType" value={form.probeType} onChange={handleChange}>
                 <option value="ICMP">ICMP</option>
                 <option value="HTTP">HTTP</option>
@@ -82,28 +101,50 @@ function AddTarget({ onCancel, onSubmit }) {
             </label>
 
             <label className="form-field">
-              Interval (seconds)
-              <input type="number" name="intervalSeconds" min="15" max="300" value={form.intervalSeconds} onChange={handleChange} required />
+              Interval Scrape (detik)
+              <input
+                type="number"
+                name="intervalSeconds"
+                min="15"
+                max="300"
+                value={form.intervalSeconds}
+                onChange={handleChange}
+                required
+              />
             </label>
 
             <label className="form-field">
-              Timeout (seconds)
-              <input type="number" name="timeoutSeconds" min="1" max="10" value={form.timeoutSeconds} onChange={handleChange} required />
+              Timeout Probe (detik)
+              <input
+                type="number"
+                name="timeoutSeconds"
+                min="1"
+                max="10"
+                value={form.timeoutSeconds}
+                onChange={handleChange}
+                required
+              />
             </label>
 
             <label className="form-field full-width">
-              Description
-              <textarea name="description" value={form.description} onChange={handleChange} placeholder="Describe this network target..." rows="4" />
+              Keterangan
+              <textarea
+                name="description"
+                value={form.description}
+                onChange={handleChange}
+                placeholder="Catatan singkat mengenai layanan atau lokasi perangkat..."
+                rows="3"
+              />
             </label>
           </div>
         </div>
 
         <div className="form-actions">
           <button type="button" className="secondary-button" onClick={onCancel}>
-            Cancel
+            Batal
           </button>
           <button type="submit" className="primary-button" disabled={saving}>
-            <Save size={17} /> {saving ? "Saving..." : "Save Target"}
+            <FloppyDisk size={16} weight="regular" /> {saving ? "Menyimpan..." : "Simpan Target"}
           </button>
         </div>
       </form>

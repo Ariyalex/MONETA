@@ -12,6 +12,7 @@ services:
       - "5173:5173"
     environment:
       VITE_PROXY_TARGET: http://backend:3000
+      VITE_PROMETHEUS_PROXY_TARGET: http://prometheus:9090
     volumes:
       - ./frontend:/app
       - /app/node_modules
@@ -25,7 +26,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      frontend_origin: http://localhost:5173
+      FRONTEND_ORIGIN: http://localhost:5173
     volumes:
       - ./backend:/app
       - /app/node_modules

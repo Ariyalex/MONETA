@@ -16,6 +16,10 @@ export default defineConfig(({ mode }) => {
             });
           },
         },
+        "/prom": {
+          target: env.VITE_PROMETHEUS_PROXY_TARGET || "http://localhost:9090",
+          rewrite: (path) => path.replace(/^\/prom/, ""),
+        },
       },
     },
   };

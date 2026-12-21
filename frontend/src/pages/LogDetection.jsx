@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Activity, Search, ShieldAlert } from "lucide-react";
+import { MagnifyingGlass, Pulse, ShieldWarning } from "@phosphor-icons/react";
 
-function LogDetection({ anomalies = [] }) {
+function LogDetection({ anomalies = [], apiAvailable = true }) {
   const [search, setSearch] = useState("");
   const [severityFilter, setSeverityFilter] = useState("All");
 
@@ -12,6 +12,7 @@ function LogDetection({ anomalies = [] }) {
     severity: anomaly.severity,
     time: anomaly.time,
   }));
+
   const filteredLogs = logs.filter((log) => {
     const query = search.toLowerCase();
     const matchesSearch = `${log.id} ${log.source} ${log.event}`.toLowerCase().includes(query);
@@ -23,64 +24,83 @@ function LogDetection({ anomalies = [] }) {
     <div className="page-container">
       <div className="page-heading">
         <div>
-          <div className="eyebrow">MONITORING / LOG ANALYSIS</div>
           <h1>Log Detection</h1>
-          <p>Review AI detection results from monitored network endpoints.</p>
+          <p>Catatan hasil deteksi anomali dari endpoint yang dipantau.</p>
         </div>
-        <span className="ai-engine-status">
-          <span></span>
-          DETECTION ACTIVE
+        <span className={`source-chip ${apiAvailable ? "ok" : "muted"}`}>
+          {apiAvailable ? "Stream Deteksi Aktif" : "API Deteksi Belum Aktif"}
         </span>
       </div>
 
-      <section className="dashboard-panel log-page-panel">
+      {!apiAvailable && (
+        <div className="inline-notice" role="status">
+          <Pulse size={16} weight="regular" />
+          <span>
+            Endpoint <code>/api/detection-results</code> belum tersedia di <code>moneta-backend</code>. Catatan deteksi akan tampil otomatis saat backend menyediakan endpoint tersebut.
+          </span>
+        </div>
+      )}
+
+      <section className="panel-surface">
         <div className="panel-header">
           <div>
-            <h2>Recent Detection Results</h2>
-            <p>Live anomaly records. Raw log ingestion is not exposed by the current API.</p>
+            <h2>Catatan Deteksi Terbaru</h2>
+            <p>Menampilkan rekaman deteksi anomali yang tersedia dari backend.</p>
           </div>
-          <span className="panel-tag">LOG STREAM</span>
         </div>
 
         <div className="target-toolbar">
           <label className="target-search">
-            <Search size={16} />
+            <MagnifyingGlass size={15} weight="regular" />
             <input
               type="search"
-              placeholder="Search ID, source, or event..."
+              placeholder="Cari ID, sumber target, atau peristiwa..."
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
           </label>
-          <div className="target-filters">
+          <div className="segmented-control">
             {["All", "Critical", "High", "Medium", "Low", "Unclassified"].map((item) => (
-              <button key={item} className={severityFilter === item ? "active" : ""} onClick={() => setSeverityFilter(item)}>
+              <button
+                key={item}
+                type="button"
+                className={severityFilter === item ? "active" : ""}
+                onClick={() => setSeverityFilter(item)}
+              >
                 {item}
               </button>
             ))}
           </div>
         </div>
 
-        <div className="log-list">
+        <div className="stream-list">
           {filteredLogs.map((log) => (
-            <article className="log-item" key={log.id}>
-              <div className="log-item-icon">
-                {log.severity === "High" ? <ShieldAlert size={18} /> : <Activity size={18} />}
+            <article className="stream-item" key={log.id}>
+              <div className={`stream-icon ${log.severity.toLowerCase()}`}>
+                {log.severity === "High" || log.severity === "Critical" ? (
+                  <ShieldWarning size={17} weight="regular" />
+                ) : (
+                  <Pulse size={17} weight="regular" />
+                )}
               </div>
-              <div className="log-item-content">
-                <div className="log-item-heading">
-                  <span className="anomaly-id">{log.id}</span>
-                  <span className={`severity-badge ${log.severity.toLowerCase()}`}>{log.severity}</span>
+              <div className="stream-content">
+                <div className="stream-top">
+                  <span className="mono-sub">{log.id}</span>
+                  <span className={`severity-badge ${log.severity.toLowerCase()}`}>
+                    {log.severity}
+                  </span>
                 </div>
                 <h3>{log.event}</h3>
-                <div className="log-item-meta">
+                <div className="stream-meta">
                   <span>{log.source}</span>
                   <span>{log.time}</span>
                 </div>
               </div>
             </article>
           ))}
-          {filteredLogs.length === 0 && <div className="empty-table">No anomaly detection results found.</div>}
+          {filteredLogs.length === 0 && (
+            <div className="empty-table">Belum ada catatan deteksi yang cocok.</div>
+          )}
         </div>
       </section>
     </div>

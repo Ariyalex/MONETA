@@ -25,6 +25,7 @@ def client(monkeypatch, tmp_path):
 def test_health_reports_pipeline(client):
     body = client.get("/health").json()
     assert body["status"] == "ok" and body["inference_pipeline"] == "running"
+    assert body["probe_models"] == 4
 
 
 def test_status_requires_key(client):

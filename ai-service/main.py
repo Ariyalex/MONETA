@@ -1,6 +1,7 @@
 """MONETA AI Service (container `ai-service` di docker compose).
 
 1. Pipeline monitoring: tiap 5 menit menilai target aktif dari Prometheus lalu mengirim hasilnya ke backend.
+   Target yang punya model dari tim AI (`model/moneta_if_models/`) dinilai dengan model itu.
 2. Model LUFlow (bundle dari pembuat model, `serve.py` tidak diubah): POST /predict dan /predict_csv.
    Bila request menyertakan `targetId`, skornya juga dikirim ke backend sebagai hasil deteksi target itu.
 """
@@ -57,7 +58,7 @@ async def lifespan(app: FastAPI):
             await app.state.runner.aclose()
 
 
-app = FastAPI(title="MONETA AI Service", version="1.2.0", lifespan=lifespan)
+app = FastAPI(title="MONETA AI Service", version="1.3.0", lifespan=lifespan)
 
 
 def require_key(x_api_key: str | None = Header(default=None)):
@@ -88,6 +89,7 @@ def health():
     return {
         "status": "ok",
         "inference_pipeline": "running" if app.state.runner else "stopped",
+        "probe_models": len(app.state.runner.probe_models) if app.state.runner else 0,
         "luflow_model": {"loaded": luflow is not None,
                          "run_id": luflow.bundle.get("training_run_id") if luflow else None},
     }
@@ -107,6 +109,10 @@ def inference_status():
             "modelVersion": s.model_version,
             "batchSize": s.batch_size,
         },
+        "probeModels": [
+            {"target": m.key, "threshold": round(m.threshold, 4), "features": m.columns}
+            for m in runner.probe_models.values()
+        ],
         "pendingOutbox": len(runner.outbox.pending()),
         "lastRun": runner.last_run,
         "history": list(runner.history),

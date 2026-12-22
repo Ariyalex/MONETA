@@ -1,25 +1,20 @@
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import "@fontsource-variable/hanken-grotesk";
+import "@fontsource/jetbrains-mono/400.css";
+import "@fontsource/jetbrains-mono/500.css";
+import "@fontsource/jetbrains-mono/600.css";
+import App from "./App.jsx";
+import "./index.css";
 
-// Placeholder: ganti dengan dashboard dari tim FE.
-function App() {
-  const [status, setStatus] = useState("memeriksa...");
-  useEffect(() => {
-    fetch("/api/health")
-      .then((r) => r.json())
-      .then((d) => setStatus(JSON.stringify(d)))
-      .catch(() => setStatus("backend tidak terjangkau"));
-  }, []);
-  return (
-    <main style={{ fontFamily: "sans-serif", padding: 24 }}>
-      <h1>MONETA</h1>
-      <p>Status backend: {status}</p>
-    </main>
-  );
+const rootElement = document.getElementById("root");
+
+if (!rootElement) {
+  throw new Error("Missing #root element in index.html");
 }
 
-createRoot(document.getElementById("root")!).render(
+createRoot(rootElement).render(
   <StrictMode>
     <App />
-  </StrictMode>
+  </StrictMode>,
 );

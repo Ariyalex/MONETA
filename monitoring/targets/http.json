@@ -1,1 +1,24 @@
-[]
+[
+  {
+    "targets": [
+      "https://www.youtube.com/results?search_query=permainan+vr+interaktif"
+    ],
+    "labels": {
+      "target_id": "fdeb5a14-81dc-4606-b583-03aecda07263",
+      "name": "WebSocket",
+      "__scrape_interval__": "30s",
+      "__scrape_timeout__": "6s"
+    }
+  },
+  {
+    "targets": [
+      "https://www.youtube.com/watch?v=0HhbZtiDftU&list=RD0HhbZtiDftU&start_radio=1"
+    ],
+    "labels": {
+      "target_id": "9c805047-c40c-49fe-95ac-ed983f4342d3",
+      "name": "yt",
+      "__scrape_interval__": "30s",
+      "__scrape_timeout__": "6s"
+    }
+  }
+]

@@ -1,0 +1,121 @@
+{
+  "eksperimen": "MONETA Isolation Forest - metrik Prometheus blackbox (60 menit)",
+  "dibuat_utc": "2026-12-14T10:02:45.327474+00:00",
+  "file_dataset": "moneta_prometheus_metrics_60m.xlsx",
+  "rentang_data": [
+    "2026-12-02T16:27:19Z",
+    "2026-12-02T17:27:19Z"
+  ],
+  "versi": {
+    "numpy": "2.1.3",
+    "pandas": "2.3.3",
+    "scikit-learn": "1.6.1"
+  },
+  "konfigurasi": {
+    "DATA_DIR": "/kaggle/input",
+    "FILE_NAME": "moneta_prometheus_metrics_60m.xlsx",
+    "SHEET_NAME": "Metrics_60m",
+    "OUTPUT_DIR": "/kaggle/working",
+    "RANDOM_STATE": 42,
+    "N_ESTIMATORS": 300,
+    "MAX_SAMPLES": 256,
+    "N_JOBS": -1,
+    "SCRAPE_INTERVAL_S": 5,
+    "ROLL_WINDOW": 12,
+    "EWM_SPAN": 12,
+    "EPS": 1e-06,
+    "MIN_TRAIN_SAMPLES": 100,
+    "CONTAMINATION_FLOOR": 0.01,
+    "CONTAMINATION_CAP": 0.1
+  },
+  "ringkasan_latih": [
+    {
+      "instance": "https://google.com",
+      "rasio_baseline": 0.0239,
+      "kontaminasi": 0.0239,
+      "n_fitur": 12,
+      "fitur_konstan_dibuang": "is_down"
+    },
+    {
+      "instance": "https://kalisa.uinsk.org/",
+      "rasio_baseline": 0.0254,
+      "kontaminasi": 0.0254,
+      "n_fitur": 12,
+      "fitur_konstan_dibuang": "is_down"
+    },
+    {
+      "instance": "1.1.1.1",
+      "rasio_baseline": 0.0014,
+      "kontaminasi": 0.01,
+      "n_fitur": 11,
+      "fitur_konstan_dibuang": "-"
+    },
+    {
+      "instance": "8.8.8.8",
+      "rasio_baseline": 0.0056,
+      "kontaminasi": 0.01,
+      "n_fitur": 10,
+      "fitur_konstan_dibuang": "is_down"
+    }
+  ],
+  "evaluasi_per_target": [
+    {
+      "instance": "1.1.1.1",
+      "n": 710,
+      "anomali_baseline": 1,
+      "anomali_if": 8,
+      "TP": 1,
+      "FP": 7,
+      "FN": 0,
+      "TN": 702,
+      "precision": 0.125,
+      "recall": 1.0,
+      "f1": 0.2222222222222222,
+      "kesepakatan_%": 99.01408450704226
+    },
+    {
+      "instance": "8.8.8.8",
+      "n": 710,
+      "anomali_baseline": 4,
+      "anomali_if": 8,
+      "TP": 3,
+      "FP": 5,
+      "FN": 1,
+      "TN": 701,
+      "precision": 0.375,
+      "recall": 0.75,
+      "f1": 0.5,
+      "kesepakatan_%": 99.15492957746478
+    },
+    {
+      "instance": "https://google.com",
+      "n": 710,
+      "anomali_baseline": 17,
+      "anomali_if": 17,
+      "TP": 15,
+      "FP": 2,
+      "FN": 2,
+      "TN": 691,
+      "precision": 0.8823529411764706,
+      "recall": 0.8823529411764706,
+      "f1": 0.8823529411764706,
+      "kesepakatan_%": 99.43661971830986
+    },
+    {
+      "instance": "https://kalisa.uinsk.org/",
+      "n": 710,
+      "anomali_baseline": 18,
+      "anomali_if": 18,
+      "TP": 13,
+      "FP": 5,
+      "FN": 5,
+      "TN": 687,
+      "precision": 0.7222222222222222,
+      "recall": 0.7222222222222222,
+      "f1": 0.7222222222222222,
+      "kesepakatan_%": 98.59154929577464
+    }
+  ],
+  "n_baris_siap_latih": 2840,
+  "n_anomali_if_total": 51
+}

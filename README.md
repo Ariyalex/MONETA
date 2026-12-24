@@ -354,6 +354,8 @@ The seed command creates the administrator if the username does not already exis
 docker compose up --build -d
 ```
 
+The default Compose file is configured for development/demo use: the backend runs from the `dev` Dockerfile target with `NODE_ENV=development`. The production stages are defined in the backend and frontend Dockerfiles, but a production deployment should use a production-specific Compose configuration, production secrets, HTTPS termination, and an explicit migration step.
+
 Check the running services:
 
 ```bash
@@ -411,7 +413,17 @@ Run the backend test suite inside Docker using the test database URL configured 
 docker compose run --rm --no-deps backend sh -c 'NODE_ENV=test DATABASE_URL="$TEST_DATABASE_URL" npm test -- --reporter=verbose'
 ```
 
-Ensure `TEST_DATABASE_URL` points to a dedicated test database with the latest Prisma migrations applied. Do not run integration tests against a production database.
+The Compose file points `TEST_DATABASE_URL` to a separate database named `moneta_test`, but the PostgreSQL image only creates the database specified by `POSTGRES_DB` during first initialization. Create the test database once, then apply the Prisma migrations to it before running the suite:
+
+```bash
+# Create the dedicated test database (run once; uses POSTGRES_USER from the container environment).
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "CREATE DATABASE moneta_test;"'
+
+# Apply migrations to the test database, then run the integration suite.
+docker compose run --rm --no-deps backend sh -c 'NODE_ENV=test DATABASE_URL="$TEST_DATABASE_URL" npm run db:migrate:deploy && NODE_ENV=test DATABASE_URL="$TEST_DATABASE_URL" npm test -- --reporter=verbose'
+```
+
+If `moneta_test` already exists, skip the database creation command. Do not run integration tests against a production database.
 
 Useful backend scripts:
 

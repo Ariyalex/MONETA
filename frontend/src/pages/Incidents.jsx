@@ -5,7 +5,9 @@ import {
   Pulse,
   Warning,
 } from "@phosphor-icons/react";
-import IncidentDetailDrawer from "../components/IncidentDetailDrawer";
+import Pagination from "../components/Pagination";
+
+const PAGE_SIZE = 8;
 
 const normalizePriority = (incident) => {
   const priority = incident.priority;
@@ -47,12 +49,12 @@ function Incidents({
   incidents = [],
   targets = [],
   apiAvailable = true,
-  onUpdateIncident,
+  onViewIncident,
 }) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [targetFilter, setTargetFilter] = useState("All");
-  const [selectedIncident, setSelectedIncident] = useState(null);
+  const [page, setPage] = useState(1);
 
   const allIncidents = incidents.map((incident) => ({
     ...incident,
@@ -107,6 +109,13 @@ function Incidents({
     const matchesTarget = targetFilter === "All" || incident.targetKey === targetFilter;
     return matchesSearch && matchesStatus && matchesTarget;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredIncidents.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedIncidents = filteredIncidents.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE,
+  );
 
   const openCount = allIncidents.filter((item) => item.status === "Open").length;
   const investigatingCount = allIncidents.filter((item) => item.status === "Investigating").length;
@@ -169,7 +178,10 @@ function Incidents({
                 aria-label="Cari insiden"
                 placeholder="Cari insiden, ID, atau target..."
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
               />
             </label>
 
@@ -177,7 +189,10 @@ function Incidents({
               className="chart-target-select"
               aria-label="Filter target insiden"
               value={targetFilter}
-              onChange={(event) => setTargetFilter(event.target.value)}
+              onChange={(event) => {
+                setTargetFilter(event.target.value);
+                setPage(1);
+              }}
             >
               <option value="All">Semua Target</option>
               {targetOptions.map((option) => (
@@ -195,7 +210,10 @@ function Incidents({
                 key={item}
                 type="button"
                 className={statusFilter === item ? "active" : ""}
-                onClick={() => setStatusFilter(item)}
+                onClick={() => {
+                  setStatusFilter(item);
+                  setPage(1);
+                }}
               >
                 {item}
               </button>
@@ -204,7 +222,7 @@ function Incidents({
         </div>
 
         <div className="stream-list">
-          {filteredIncidents.map((incident) => (
+          {pagedIncidents.map((incident) => (
             <article className="stream-item" key={incident.id}>
               <div className={`stream-icon ${incident.priority.toLowerCase()}`}>
                 <Warning size={18} weight="regular" />
@@ -237,9 +255,9 @@ function Incidents({
               <button
                 type="button"
                 className="table-action"
-                title="Detail insiden"
+                title="Buka halaman detail insiden"
                 aria-label={`Detail ${incident.id}`}
-                onClick={() => setSelectedIncident(incident)}
+                onClick={() => onViewIncident?.(incident)}
               >
                 <DotsThree size={18} weight="bold" />
               </button>
@@ -251,19 +269,19 @@ function Incidents({
           )}
         </div>
 
+        <Pagination
+          page={safePage}
+          totalPages={totalPages}
+          totalItems={filteredIncidents.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+          itemLabel="insiden"
+        />
+
         <div className="table-footer">
           Menampilkan {filteredIncidents.length} dari {allIncidents.length} insiden
         </div>
       </section>
-
-      {selectedIncident && (
-        <IncidentDetailDrawer
-          key={selectedIncident.id}
-          incident={selectedIncident}
-          onClose={() => setSelectedIncident(null)}
-          onUpdateIncident={onUpdateIncident}
-        />
-      )}
     </div>
   );
 }

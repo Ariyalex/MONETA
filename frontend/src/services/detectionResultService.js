@@ -30,3 +30,22 @@ export async function getTargetDetectionResults(targetId) {
 export async function getIncidentDetectionResults(incidentId) {
   return getAllDetectionResults({ incidentId });
 }
+
+export async function getDetectionResultsPage(params = {}, page = 1, limit = 10) {
+  const response = await api.get("/detection-results", {
+    params: { ...params, page, limit },
+  });
+  const result = response.data.data || {};
+  const items = result.items || [];
+  const pagination = result.pagination || {};
+
+  return {
+    items,
+    pagination: {
+      page: pagination.page ?? page,
+      limit: pagination.limit ?? limit,
+      totalItems: pagination.totalItems ?? items.length,
+      totalPages: pagination.totalPages ?? 1,
+    },
+  };
+}

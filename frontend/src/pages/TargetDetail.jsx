@@ -14,12 +14,14 @@ import {
   X,
 } from "@phosphor-icons/react";
 import NetworkChart, { PhaseBreakdownPanel } from "../components/NetworkChart";
-import IncidentDetailDrawer from "../components/IncidentDetailDrawer";
+import Pagination from "../components/Pagination";
 import { getMonitoringTargetById } from "../services/monitoringTargetService";
-import { getTargetDetectionResults } from "../services/detectionResultService";
+import { getDetectionResultsPage } from "../services/detectionResultService";
 
 const RANGES = ["15m", "1h", "6h", "24h", "7d"];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DETECTION_PAGE_SIZE = 5;
+const INCIDENT_PAGE_SIZE = 5;
 
 function formatLatency(value) {
   if (typeof value !== "number" || !Number.isFinite(value)) return "—";
@@ -62,7 +64,7 @@ function TargetDetail({
   onRefresh,
   onUpdateTarget,
   onDeleteTarget,
-  onUpdateIncident,
+  onViewIncident,
 }) {
   const [detailTarget, setDetailTarget] = useState(null);
   const [detailLoading, setDetailLoading] = useState(
@@ -74,11 +76,18 @@ function TargetDetail({
     () => Boolean(targetId && UUID_RE.test(targetId)),
   );
   const [detectionsError, setDetectionsError] = useState("");
+  const [detectionPage, setDetectionPage] = useState(1);
+  const [detectionPagination, setDetectionPagination] = useState({
+    page: 1,
+    limit: DETECTION_PAGE_SIZE,
+    totalItems: 0,
+    totalPages: 1,
+  });
+  const [incidentPage, setIncidentPage] = useState(1);
   const [reloadToken, setReloadToken] = useState(0);
   const [chartRange, setChartRange] = useState("1h");
   const [refreshTick, setRefreshTick] = useState(0);
   const [sideHistory, setSideHistory] = useState({ phases: [], stats: null });
-  const [selectedIncident, setSelectedIncident] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [formError, setFormError] = useState("");
@@ -121,14 +130,16 @@ function TargetDetail({
     if (!targetId || !UUID_RE.test(targetId)) return undefined;
 
     let active = true;
-    getTargetDetectionResults(targetId)
-      .then((items) => {
+    getDetectionResultsPage({ targetId }, detectionPage, DETECTION_PAGE_SIZE)
+      .then((result) => {
         if (!active) return;
-        setDetectionResults(items);
+        setDetectionResults(result.items);
+        setDetectionPagination(result.pagination);
         setDetectionsError("");
       })
       .catch((error) => {
         if (!active) return;
+        setDetectionResults(null);
         setDetectionsError(
           error?.response?.data?.message ||
             error?.message ||
@@ -142,7 +153,13 @@ function TargetDetail({
     return () => {
       active = false;
     };
-  }, [targetId, reloadToken]);
+  }, [targetId, detectionPage, reloadToken]);
+
+  const handleDetectionPageChange = (nextPage) => {
+    setDetectionPage(nextPage);
+    setDetectionsLoading(true);
+    setDetectionsError("");
+  };
 
   const handleHistoryLoaded = useCallback((payload) => {
     setSideHistory({
@@ -189,6 +206,13 @@ function TargetDetail({
       created: incident.created || formatDateTime(incident.firstSeenAt || incident.createdAt),
     }));
 
+  const incidentTotalPages = Math.max(1, Math.ceil(targetIncidents.length / INCIDENT_PAGE_SIZE));
+  const safeIncidentPage = Math.min(incidentPage, incidentTotalPages);
+  const pagedIncidents = targetIncidents.slice(
+    (safeIncidentPage - 1) * INCIDENT_PAGE_SIZE,
+    safeIncidentPage * INCIDENT_PAGE_SIZE,
+  );
+
   const fallbackDetections = anomalies
     .filter((anomaly) => {
       const anomalyTargetId = anomaly.targetId || anomaly.target?.id;
@@ -214,7 +238,25 @@ function TargetDetail({
       windowEnd: anomaly.windowEnd || anomaly.createdAt,
     }));
 
-  const detectionItems = detectionResults ?? fallbackDetections;
+  const fallbackTotalPages = Math.max(1, Math.ceil(fallbackDetections.length / DETECTION_PAGE_SIZE));
+  const safeFallbackPage = Math.min(detectionPage, fallbackTotalPages);
+  const fallbackPageItems = fallbackDetections.slice(
+    (safeFallbackPage - 1) * DETECTION_PAGE_SIZE,
+    safeFallbackPage * DETECTION_PAGE_SIZE,
+  );
+
+  const usingApiDetections = detectionResults !== null;
+  const detectionItems = usingApiDetections ? detectionResults : fallbackPageItems;
+  const detectionTotalItems = usingApiDetections
+    ? detectionPagination.totalItems
+    : fallbackDetections.length;
+  const detectionTotalPages = usingApiDetections
+    ? detectionPagination.totalPages
+    : fallbackTotalPages;
+  const detectionCurrentPage = usingApiDetections ? detectionPage : safeFallbackPage;
+  const detectionPageSize = usingApiDetections
+    ? detectionPagination.limit || DETECTION_PAGE_SIZE
+    : DETECTION_PAGE_SIZE;
 
   const startEdit = () => {
     setFormError("");
@@ -446,163 +488,6 @@ function TargetDetail({
         </div>
       </section>
 
-      <section className="panel-surface target-detail-section">
-        <div className="panel-header">
-          <div>
-            <h2>Insiden Target</h2>
-            <p>Insiden yang dialami oleh {target.name}.</p>
-          </div>
-          <span className="source-chip">{targetIncidents.length} insiden</span>
-        </div>
-
-        <div className="stream-list target-detail-list">
-          {targetIncidents.map((incident) => (
-            <article className="stream-item" key={incident.id}>
-              <div className={`stream-icon ${incident.priority.toLowerCase()}`}>
-                <Warning size={18} weight="regular" />
-              </div>
-
-              <div className="stream-content">
-                <div className="stream-top">
-                  <div>
-                    <span className="mono-sub">{incident.id}</span>
-                    <h3>{incident.title}</h3>
-                  </div>
-                  <div className="incident-badges">
-                    <span className={`severity-badge ${incident.priority.toLowerCase()}`}>
-                      {incident.priority}
-                    </span>
-                    <span className={`incident-status-badge ${incident.status.toLowerCase()}`}>
-                      {incident.status}
-                    </span>
-                  </div>
-                </div>
-
-                <p>{incident.description}</p>
-
-                <div className="stream-meta">
-                  <span>{incident.created}</span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                className="table-action"
-                title="Detail insiden"
-                aria-label={`Detail ${incident.id}`}
-                onClick={() => setSelectedIncident(incident)}
-              >
-                <Warning size={17} weight="regular" />
-              </button>
-            </article>
-          ))}
-
-          {targetIncidents.length === 0 && (
-            <div className="empty-table">Belum ada insiden yang tercatat untuk target ini.</div>
-          )}
-        </div>
-      </section>
-
-      <section className="panel-surface target-detail-section">
-        <div className="panel-header">
-          <div>
-            <h2>Detection Result</h2>
-            <p>Seluruh hasil deteksi model untuk target ini, baik anomali maupun normal.</p>
-          </div>
-          <span className="source-chip">
-            {detectionsLoading ? "Memuat..." : `${detectionItems.length} deteksi`}
-          </span>
-        </div>
-
-        <div className="stream-list target-detail-list">
-          {detectionsLoading && (
-            <div className="empty-table">Memuat detection result target...</div>
-          )}
-
-          {!detectionsLoading && detectionsError && (
-            <div className="empty-table">{detectionsError}</div>
-          )}
-
-          {!detectionsLoading &&
-            !detectionsError &&
-            detectionItems.map((result) => {
-              const linkedIncident =
-                targetIncidents.find((incident) => incident.id === result.incidentId) ||
-                (result.incident
-                  ? {
-                      ...result.incident,
-                      apiStatus: result.incident.status,
-                      priority: normalizePriority(result.incident),
-                      status: result.incident.status
-                        ? `${result.incident.status.charAt(0)}${result.incident.status
-                            .slice(1)
-                            .toLowerCase()}`
-                        : "Open",
-                      target: target?.name || result.targetName || result.targetAddress || "—",
-                      created: formatDateTime(
-                        result.incident.firstSeenAt || result.incident.lastSeenAt,
-                      ),
-                      description: result.incident.description || result.incident.incidentType,
-                    }
-                  : null);
-
-              return (
-                <article className="stream-item" key={result.id}>
-                  <div className={`stream-icon ${result.isAnomaly ? "high" : "low"}`}>
-                    <Brain size={18} weight="regular" />
-                  </div>
-
-                  <div className="stream-content">
-                    <div className="stream-top">
-                      <div>
-                        <span className="mono-sub">
-                          {result.modelName} · {result.modelVersion}
-                        </span>
-                        <h3>
-                          {result.incident?.title ||
-                            `${result.modelName} detection`}
-                        </h3>
-                      </div>
-                      <span className={`severity-badge ${result.isAnomaly ? "high" : "low"}`}>
-                        {result.isAnomaly ? "Anomali" : "Normal"}
-                      </span>
-                    </div>
-
-                    <div className="stream-meta">
-                      <span>
-                        <Clock size={13} weight="regular" />
-                        {formatDateTime(result.windowEnd || result.createdAt)}
-                      </span>
-                      <span>Skor {result.anomalyScore ?? "—"}</span>
-                      {result.incident && (
-                        <span className="probe-type">
-                          {result.incident.incidentType} · {result.incident.status}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {linkedIncident && (
-                    <button
-                      type="button"
-                      className="table-action"
-                      title="Lihat detail insiden"
-                      aria-label={`Lihat detail insiden ${linkedIncident.id}`}
-                      onClick={() => setSelectedIncident(linkedIncident)}
-                    >
-                      <Warning size={17} weight="regular" />
-                    </button>
-                  )}
-                </article>
-              );
-            })}
-
-          {!detectionsLoading && !detectionsError && detectionItems.length === 0 && (
-            <div className="empty-table">Belum ada detection result untuk target ini.</div>
-          )}
-        </div>
-      </section>
-
       <section className="telemetry-workbench target-detail-metrics">
         <div className="panel-surface workbench-main">
           <div className="panel-header">
@@ -647,14 +532,149 @@ function TargetDetail({
         </aside>
       </section>
 
-      {selectedIncident && (
-        <IncidentDetailDrawer
-          key={selectedIncident.id}
-          incident={selectedIncident}
-          onClose={() => setSelectedIncident(null)}
-          onUpdateIncident={onUpdateIncident}
-        />
-      )}
+      <section className="panel-surface target-detail-section">
+        <div className="panel-header">
+          <div>
+            <h2>Insiden Target</h2>
+            <p>Insiden yang dialami oleh {target.name}.</p>
+          </div>
+          <span className="source-chip">{targetIncidents.length} insiden</span>
+        </div>
+
+        <div className="stream-list target-detail-list">
+          {pagedIncidents.map((incident) => (
+            <article className="stream-item" key={incident.id}>
+              <div className={`stream-icon ${incident.priority.toLowerCase()}`}>
+                <Warning size={18} weight="regular" />
+              </div>
+
+              <div className="stream-content">
+                <div className="stream-top">
+                  <div>
+                    <span className="mono-sub">{incident.id}</span>
+                    <h3>{incident.title}</h3>
+                  </div>
+                  <div className="incident-badges">
+                    <span className={`severity-badge ${incident.priority.toLowerCase()}`}>
+                      {incident.priority}
+                    </span>
+                    <span className={`incident-status-badge ${incident.status.toLowerCase()}`}>
+                      {incident.status}
+                    </span>
+                  </div>
+                </div>
+
+                <p>{incident.description}</p>
+
+                <div className="stream-meta">
+                  <span>{incident.created}</span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="table-action"
+                title="Buka halaman detail insiden"
+                aria-label={`Detail ${incident.id}`}
+                onClick={() => onViewIncident?.(incident)}
+              >
+                <Warning size={17} weight="regular" />
+              </button>
+            </article>
+          ))}
+
+          {targetIncidents.length === 0 && (
+            <div className="empty-table">Belum ada insiden yang tercatat untuk target ini.</div>
+          )}
+        </div>
+
+        {targetIncidents.length > INCIDENT_PAGE_SIZE && (
+          <Pagination
+            page={safeIncidentPage}
+            totalPages={incidentTotalPages}
+            totalItems={targetIncidents.length}
+            pageSize={INCIDENT_PAGE_SIZE}
+            onPageChange={setIncidentPage}
+            itemLabel="insiden"
+          />
+        )}
+      </section>
+
+      <section className="panel-surface target-detail-section">
+        <div className="panel-header">
+          <div>
+            <h2>Detection Result</h2>
+            <p>Seluruh hasil deteksi model untuk target ini, baik anomali maupun normal.</p>
+          </div>
+          <span className="source-chip">
+            {detectionsLoading ? "Memuat..." : `${detectionTotalItems} deteksi`}
+          </span>
+        </div>
+
+        <div className="stream-list target-detail-list">
+          {detectionsLoading && (
+            <div className="empty-table">Memuat detection result target...</div>
+          )}
+
+          {!detectionsLoading && detectionsError && (
+            <div className="empty-table">{detectionsError}</div>
+          )}
+
+          {!detectionsLoading &&
+            !detectionsError &&
+            detectionItems.map((result) => (
+              <article className="stream-item" key={result.id}>
+                <div className={`stream-icon ${result.isAnomaly ? "high" : "low"}`}>
+                  <Brain size={18} weight="regular" />
+                </div>
+
+                <div className="stream-content">
+                  <div className="stream-top">
+                    <div>
+                      <span className="mono-sub">
+                        {result.modelName} · {result.modelVersion}
+                      </span>
+                      <h3>
+                        {result.incident?.title || `${result.modelName} detection`}
+                      </h3>
+                    </div>
+                    <span className={`severity-badge ${result.isAnomaly ? "high" : "low"}`}>
+                      {result.isAnomaly ? "Anomali" : "Normal"}
+                    </span>
+                  </div>
+
+                  <div className="stream-meta">
+                    <span>
+                      <Clock size={13} weight="regular" />
+                      {formatDateTime(result.windowEnd || result.createdAt)}
+                    </span>
+                    <span>Skor {result.anomalyScore ?? "—"}</span>
+                    {result.incident && (
+                      <span className="probe-type">
+                        {result.incident.incidentType} · {result.incident.status}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </article>
+            ))}
+
+          {!detectionsLoading && !detectionsError && detectionItems.length === 0 && (
+            <div className="empty-table">Belum ada detection result untuk target ini.</div>
+          )}
+        </div>
+
+        {!detectionsLoading && !detectionsError && detectionTotalItems > 0 && (
+          <Pagination
+            page={detectionCurrentPage}
+            totalPages={detectionTotalPages}
+            totalItems={detectionTotalItems}
+            pageSize={detectionPageSize}
+            onPageChange={handleDetectionPageChange}
+            itemLabel="deteksi"
+          />
+        )}
+      </section>
 
       {isEditing && (
         <div className="drawer-overlay" onClick={() => setIsEditing(false)}>

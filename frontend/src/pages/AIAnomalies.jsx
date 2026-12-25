@@ -7,6 +7,9 @@ import {
   Pulse,
   X,
 } from "@phosphor-icons/react";
+import Pagination from "../components/Pagination";
+
+const PAGE_SIZE = 8;
 
 const getAnomalyTargetKey = (anomaly, targets = []) => {
   if (anomaly.targetId) return anomaly.targetId;
@@ -45,6 +48,7 @@ function AIAnomalies({
   const [severityFilter, setSeverityFilter] = useState("All");
   const [targetFilter, setTargetFilter] = useState("All");
   const [incidentFilter, setIncidentFilter] = useState("All");
+  const [page, setPage] = useState(1);
   const [selectedAnomaly, setSelectedAnomaly] = useState(null);
 
   const anomaliesWithTarget = anomalies.map((anomaly) => ({
@@ -128,6 +132,13 @@ function AIAnomalies({
     return matchesSearch && matchesSeverity && matchesTarget && matchesIncident;
   });
 
+  const totalPages = Math.max(1, Math.ceil(filteredAnomalies.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedAnomalies = filteredAnomalies.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE,
+  );
+
   const linkedCount = anomalies.filter((item) => item.incidentId).length;
   const modelCount = new Set(anomalies.map((item) => item.modelName)).size;
 
@@ -206,7 +217,10 @@ function AIAnomalies({
                 aria-label="Cari anomali"
                 placeholder="Cari anomali, target, atau ID..."
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
               />
             </label>
 
@@ -214,7 +228,10 @@ function AIAnomalies({
               className="chart-target-select"
               aria-label="Filter target anomali"
               value={targetFilter}
-              onChange={(event) => setTargetFilter(event.target.value)}
+              onChange={(event) => {
+                setTargetFilter(event.target.value);
+                setPage(1);
+              }}
             >
               <option value="All">Semua Target</option>
               {targetOptions.map((option) => (
@@ -229,7 +246,10 @@ function AIAnomalies({
               className="chart-target-select"
               aria-label="Filter insiden anomali"
               value={incidentFilter}
-              onChange={(event) => setIncidentFilter(event.target.value)}
+              onChange={(event) => {
+                setIncidentFilter(event.target.value);
+                setPage(1);
+              }}
             >
               <option value="All">Semua Insiden</option>
               {incidentOptions.map((option) => (
@@ -247,7 +267,10 @@ function AIAnomalies({
                 key={item}
                 type="button"
                 className={severityFilter === item ? "active" : ""}
-                onClick={() => setSeverityFilter(item)}
+                onClick={() => {
+                  setSeverityFilter(item);
+                  setPage(1);
+                }}
               >
                 {item}
               </button>
@@ -256,7 +279,7 @@ function AIAnomalies({
         </div>
 
         <div className="stream-list">
-          {filteredAnomalies.map((anomaly) => (
+          {pagedAnomalies.map((anomaly) => (
             <article className="stream-item" key={anomaly.id}>
               <div className={`stream-icon ${anomaly.severity.toLowerCase()}`}>
                 <Brain size={18} weight="regular" />
@@ -306,6 +329,15 @@ function AIAnomalies({
             <div className="empty-table">Belum ada data deteksi anomali.</div>
           )}
         </div>
+
+        <Pagination
+          page={safePage}
+          totalPages={totalPages}
+          totalItems={filteredAnomalies.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+          itemLabel="anomali"
+        />
       </section>
 
       {selectedAnomaly && (

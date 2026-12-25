@@ -57,7 +57,8 @@ function Sidebar({
             const Icon = item.icon;
             const isActive =
               activePage === item.id ||
-              (activePage === "target-detail" && item.id === "targets");
+              (activePage === "target-detail" && item.id === "targets") ||
+              (activePage === "incident-detail" && item.id === "incidents");
             return (
               <button
                 key={item.id}

@@ -7,8 +7,10 @@ import {
   Plus,
   Pulse,
 } from "@phosphor-icons/react";
+import Pagination from "../components/Pagination";
 
 const PROBE_FILTERS = ["All", "HTTPS", "HTTP", "ICMP", "TCP"];
+const PAGE_SIZE = 8;
 
 function formatLatency(value) {
   if (typeof value !== "number" || !Number.isFinite(value)) return "—";
@@ -37,6 +39,7 @@ function NetworkTargets({
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [probeFilter, setProbeFilter] = useState("All");
+  const [page, setPage] = useState(1);
 
   const normalizedStatus = (status) => status || "Unknown";
 
@@ -53,6 +56,13 @@ function NetworkTargets({
 
     return matchesSearch && matchesProbe && matchesStatus;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredTargets.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedTargets = filteredTargets.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE,
+  );
 
   return (
     <div className="page-container">
@@ -110,7 +120,10 @@ function NetworkTargets({
               aria-label="Cari target"
               placeholder="Cari nama, domain, atau alamat IP..."
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
             />
           </label>
 
@@ -121,7 +134,10 @@ function NetworkTargets({
                   key={item}
                   type="button"
                   className={probeFilter === item ? "active" : ""}
-                  onClick={() => setProbeFilter(item)}
+                  onClick={() => {
+                    setProbeFilter(item);
+                    setPage(1);
+                  }}
                 >
                   {item}
                 </button>
@@ -134,7 +150,10 @@ function NetworkTargets({
                   key={item}
                   type="button"
                   className={statusFilter === item ? "active" : ""}
-                  onClick={() => setStatusFilter(item)}
+                  onClick={() => {
+                    setStatusFilter(item);
+                    setPage(1);
+                  }}
                 >
                   {item}
                 </button>
@@ -158,7 +177,7 @@ function NetworkTargets({
             </thead>
 
             <tbody>
-              {filteredTargets.map((target) => {
+              {pagedTargets.map((target) => {
                 const status = normalizedStatus(target.status);
                 const probeState =
                   target.probeSuccess === true
@@ -243,9 +262,14 @@ function NetworkTargets({
           </table>
         </div>
 
-        <div className="table-footer">
-          Menampilkan {filteredTargets.length} dari {targets.length} target
-        </div>
+        <Pagination
+          page={safePage}
+          totalPages={totalPages}
+          totalItems={filteredTargets.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+          itemLabel="target"
+        />
       </section>
     </div>
   );

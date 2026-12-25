@@ -4,6 +4,7 @@ import Header from "./components/Header";
 import Dashboard from "./pages/Dashboard";
 import NetworkTargets from "./pages/NetworkTargets";
 import TargetDetail from "./pages/TargetDetail";
+import IncidentDetail from "./pages/IncidentDetail";
 import AIAnomalies from "./pages/AIAnomalies";
 import Incidents from "./pages/Incidents";
 import LogDetection from "./pages/LogDetection";
@@ -77,6 +78,8 @@ function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [returnPage, setReturnPage] = useState("overview");
   const [selectedTargetId, setSelectedTargetId] = useState(null);
+  const [selectedIncidentId, setSelectedIncidentId] = useState(null);
+  const [incidentBackPage, setIncidentBackPage] = useState("incidents");
   const [authStatus, setAuthStatus] = useState("checking");
   const [user, setUser] = useState(null);
   const [authError, setAuthError] = useState("");
@@ -247,6 +250,8 @@ function App() {
       setIncidents([]);
       setAnomalies([]);
       setSelectedTargetId(null);
+      setSelectedIncidentId(null);
+      setIncidentBackPage("incidents");
       setHasLoadedData(false);
       setAuthStatus("signed-out");
       setActivePage("overview");
@@ -315,6 +320,12 @@ function App() {
   const openTargetDetail = (target) => {
     setSelectedTargetId(target?.id || null);
     setActivePage("target-detail");
+  };
+
+  const openIncidentDetail = (incident, fromPage) => {
+    setSelectedIncidentId(incident?.id || null);
+    setIncidentBackPage(fromPage || "incidents");
+    setActivePage("incident-detail");
   };
 
   if (authStatus === "checking" || authStatus === "error") {
@@ -414,7 +425,23 @@ function App() {
             onRefresh={loadData}
             onUpdateTarget={handleUpdateTarget}
             onDeleteTarget={handleDeleteTarget}
+            onViewIncident={(incident) => openIncidentDetail(incident, "target-detail")}
+          />
+        );
+      case "incident-detail":
+        return (
+          <IncidentDetail
+            key={selectedIncidentId || "incident-detail"}
+            incidentId={selectedIncidentId}
+            incidents={incidents}
+            onBack={() => setActivePage(incidentBackPage)}
+            onRefresh={loadData}
             onUpdateIncident={handleUpdateIncident}
+            backLabel={
+              incidentBackPage === "target-detail"
+                ? "Kembali ke Detail Target"
+                : "Kembali ke Incidents"
+            }
           />
         );
       case "anomalies":
@@ -440,7 +467,7 @@ function App() {
             incidents={incidents}
             targets={targets}
             apiAvailable={apiCapabilities.incidents}
-            onUpdateIncident={handleUpdateIncident}
+            onViewIncident={(incident) => openIncidentDetail(incident, "incidents")}
           />
         );
       case "add-target":

@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { MagnifyingGlass, Pulse, ShieldWarning } from "@phosphor-icons/react";
+import Pagination from "../components/Pagination";
+
+const PAGE_SIZE = 10;
 
 const getAnomalyTargetKey = (anomaly, targets = []) => {
   if (anomaly.targetId) return anomaly.targetId;
@@ -29,6 +32,7 @@ function LogDetection({ anomalies = [], targets = [], apiAvailable = true }) {
   const [search, setSearch] = useState("");
   const [severityFilter, setSeverityFilter] = useState("All");
   const [targetFilter, setTargetFilter] = useState("All");
+  const [page, setPage] = useState(1);
 
   const logs = anomalies.map((anomaly) => ({
     id: anomaly.id,
@@ -81,6 +85,13 @@ function LogDetection({ anomalies = [], targets = [], apiAvailable = true }) {
     return matchesSearch && matchesSeverity && matchesTarget;
   });
 
+  const totalPages = Math.max(1, Math.ceil(filteredLogs.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedLogs = filteredLogs.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE,
+  );
+
   return (
     <div className="page-container">
       <div className="page-heading">
@@ -119,7 +130,10 @@ function LogDetection({ anomalies = [], targets = [], apiAvailable = true }) {
                 aria-label="Cari log deteksi"
                 placeholder="Cari ID, sumber target, atau peristiwa..."
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
               />
             </label>
 
@@ -127,7 +141,10 @@ function LogDetection({ anomalies = [], targets = [], apiAvailable = true }) {
               className="chart-target-select"
               aria-label="Filter target log deteksi"
               value={targetFilter}
-              onChange={(event) => setTargetFilter(event.target.value)}
+              onChange={(event) => {
+                setTargetFilter(event.target.value);
+                setPage(1);
+              }}
             >
               <option value="All">Semua Target</option>
               {targetOptions.map((option) => (
@@ -147,7 +164,10 @@ function LogDetection({ anomalies = [], targets = [], apiAvailable = true }) {
                 key={item}
                 type="button"
                 className={severityFilter === item ? "active" : ""}
-                onClick={() => setSeverityFilter(item)}
+                onClick={() => {
+                  setSeverityFilter(item);
+                  setPage(1);
+                }}
               >
                 {item}
               </button>
@@ -156,7 +176,7 @@ function LogDetection({ anomalies = [], targets = [], apiAvailable = true }) {
         </div>
 
         <div className="stream-list">
-          {filteredLogs.map((log) => (
+          {pagedLogs.map((log) => (
             <article className="stream-item" key={log.id}>
               <div className={`stream-icon ${log.severity.toLowerCase()}`}>
                 {log.severity === "High" || log.severity === "Critical" ? (
@@ -184,6 +204,15 @@ function LogDetection({ anomalies = [], targets = [], apiAvailable = true }) {
             <div className="empty-table">Belum ada catatan deteksi yang cocok.</div>
           )}
         </div>
+
+        <Pagination
+          page={safePage}
+          totalPages={totalPages}
+          totalItems={filteredLogs.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+          itemLabel="log"
+        />
       </section>
     </div>
   );

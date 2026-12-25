@@ -14,6 +14,7 @@ const PAGE_NAMES = {
   targets: "Network Targets",
   "target-detail": "Detail Target",
   incidents: "Incidents",
+  "incident-detail": "Detail Insiden",
   anomalies: "AI Anomalies",
   "log-detection": "Log Detection",
   "add-target": "Tambah Target",

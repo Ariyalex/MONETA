@@ -1,6 +1,8 @@
 .env
 node_modules/
 __pycache__/
+.pytest_cache/
+.venv/
 *.log
 dist/
 .DS_Store

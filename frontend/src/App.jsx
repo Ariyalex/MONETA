@@ -3,6 +3,7 @@ import Sidebar from "./components/SidebarTemp";
 import Header from "./components/Header";
 import Dashboard from "./pages/Dashboard";
 import NetworkTargets from "./pages/NetworkTargets";
+import TargetDetail from "./pages/TargetDetail";
 import AIAnomalies from "./pages/AIAnomalies";
 import Incidents from "./pages/Incidents";
 import LogDetection from "./pages/LogDetection";
@@ -75,6 +76,7 @@ function App() {
   const [activePage, setActivePage] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [returnPage, setReturnPage] = useState("overview");
+  const [selectedTargetId, setSelectedTargetId] = useState(null);
   const [authStatus, setAuthStatus] = useState("checking");
   const [user, setUser] = useState(null);
   const [authError, setAuthError] = useState("");
@@ -244,6 +246,7 @@ function App() {
       setTargets([]);
       setIncidents([]);
       setAnomalies([]);
+      setSelectedTargetId(null);
       setHasLoadedData(false);
       setAuthStatus("signed-out");
       setActivePage("overview");
@@ -307,6 +310,11 @@ function App() {
       setReturnPage(activePage);
     }
     setActivePage(page);
+  };
+
+  const openTargetDetail = (target) => {
+    setSelectedTargetId(target?.id || null);
+    setActivePage("target-detail");
   };
 
   if (authStatus === "checking" || authStatus === "error") {
@@ -388,15 +396,33 @@ function App() {
             apiAvailable={apiCapabilities.targets}
             targetSource={targetSource}
             onAddTarget={() => openAddPage("add-target")}
+            onViewTarget={openTargetDetail}
+            onRefresh={loadData}
+          />
+        );
+      case "target-detail":
+        return (
+          <TargetDetail
+            key={selectedTargetId || "target-detail"}
+            targetId={selectedTargetId}
+            targets={targets}
+            incidents={incidents}
+            anomalies={anomalies}
+            apiAvailable={apiCapabilities.targets}
+            targetSource={targetSource}
+            onBack={() => setActivePage("targets")}
+            onRefresh={loadData}
             onUpdateTarget={handleUpdateTarget}
             onDeleteTarget={handleDeleteTarget}
-            onRefresh={loadData}
+            onUpdateIncident={handleUpdateIncident}
           />
         );
       case "anomalies":
         return (
           <AIAnomalies
             anomalies={anomalies}
+            targets={targets}
+            incidents={incidents}
             apiAvailable={apiCapabilities.anomalies}
           />
         );
@@ -404,6 +430,7 @@ function App() {
         return (
           <LogDetection
             anomalies={anomalies}
+            targets={targets}
             apiAvailable={apiCapabilities.anomalies}
           />
         );
@@ -411,6 +438,7 @@ function App() {
         return (
           <Incidents
             incidents={incidents}
+            targets={targets}
             apiAvailable={apiCapabilities.incidents}
             onUpdateIncident={handleUpdateIncident}
           />

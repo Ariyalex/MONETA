@@ -1,9 +1,34 @@
 import { useState } from "react";
 import { MagnifyingGlass, Pulse, ShieldWarning } from "@phosphor-icons/react";
 
-function LogDetection({ anomalies = [], apiAvailable = true }) {
+const getAnomalyTargetKey = (anomaly, targets = []) => {
+  if (anomaly.targetId) return anomaly.targetId;
+  if (anomaly.target?.id) return anomaly.target.id;
+
+  const name =
+    anomaly.targetName ||
+    (typeof anomaly.target === "string" ? anomaly.target : anomaly.target?.name) ||
+    "";
+  const address =
+    anomaly.targetAddress ||
+    anomaly.target?.address ||
+    anomaly.target?.ipAddress ||
+    "";
+  const matchedTarget = targets.find(
+    (target) =>
+      (name && target.name === name) || (address && target.address === address),
+  );
+
+  if (matchedTarget?.id) return matchedTarget.id;
+  if (name) return `name:${name}`;
+  if (address) return `name:${address}`;
+  return "name:—";
+};
+
+function LogDetection({ anomalies = [], targets = [], apiAvailable = true }) {
   const [search, setSearch] = useState("");
   const [severityFilter, setSeverityFilter] = useState("All");
+  const [targetFilter, setTargetFilter] = useState("All");
 
   const logs = anomalies.map((anomaly) => ({
     id: anomaly.id,
@@ -11,13 +36,49 @@ function LogDetection({ anomalies = [], apiAvailable = true }) {
     event: anomaly.title,
     severity: anomaly.severity,
     time: anomaly.time,
+    targetKey: getAnomalyTargetKey(anomaly, targets),
+    targetAddress:
+      anomaly.targetAddress ||
+      anomaly.target?.address ||
+      anomaly.target?.ipAddress ||
+      "",
+    targetName: anomaly.targetName || anomaly.target?.name || anomaly.target || "",
   }));
+
+  const targetOptions = (() => {
+    const options = new Map();
+
+    targets.forEach((target, index) => {
+      const value = target.id || `name:${target.name || target.address || index}`;
+      options.set(value, {
+        value,
+        label: target.name || target.address || "Tanpa target",
+        address: target.address || "",
+      });
+    });
+
+    logs.forEach((log) => {
+      const key = log.targetKey;
+      if (options.has(key)) return;
+
+      options.set(key, {
+        value: key,
+        label: log.targetName || log.targetAddress || "Tanpa target",
+        address: log.targetAddress,
+      });
+    });
+
+    return Array.from(options.values()).sort((a, b) =>
+      a.label.localeCompare(b.label, "id-ID"),
+    );
+  })();
 
   const filteredLogs = logs.filter((log) => {
     const query = search.toLowerCase();
     const matchesSearch = `${log.id} ${log.source} ${log.event}`.toLowerCase().includes(query);
     const matchesSeverity = severityFilter === "All" || log.severity === severityFilter;
-    return matchesSearch && matchesSeverity;
+    const matchesTarget = targetFilter === "All" || log.targetKey === targetFilter;
+    return matchesSearch && matchesSeverity && matchesTarget;
   });
 
   return (
@@ -50,15 +111,36 @@ function LogDetection({ anomalies = [], apiAvailable = true }) {
         </div>
 
         <div className="target-toolbar">
-          <label className="target-search">
-            <MagnifyingGlass size={15} weight="regular" />
-            <input
-              type="search"
-              placeholder="Cari ID, sumber target, atau peristiwa..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
+          <div className="toolbar-filters">
+            <label className="target-search">
+              <MagnifyingGlass size={15} weight="regular" />
+              <input
+                type="search"
+                aria-label="Cari log deteksi"
+                placeholder="Cari ID, sumber target, atau peristiwa..."
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+
+            <select
+              className="chart-target-select"
+              aria-label="Filter target log deteksi"
+              value={targetFilter}
+              onChange={(event) => setTargetFilter(event.target.value)}
+            >
+              <option value="All">Semua Target</option>
+              {targetOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                  {option.address && option.address !== option.label
+                    ? ` (${option.address})`
+                    : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="segmented-control">
             {["All", "Critical", "High", "Medium", "Low", "Unclassified"].map((item) => (
               <button

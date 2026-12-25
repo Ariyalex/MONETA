@@ -8,19 +8,124 @@ import {
   X,
 } from "@phosphor-icons/react";
 
-function AIAnomalies({ anomalies = [], apiAvailable = true }) {
+const getAnomalyTargetKey = (anomaly, targets = []) => {
+  if (anomaly.targetId) return anomaly.targetId;
+  if (anomaly.target?.id) return anomaly.target.id;
+
+  const name =
+    anomaly.targetName ||
+    (typeof anomaly.target === "string" ? anomaly.target : anomaly.target?.name) ||
+    "";
+  const address =
+    anomaly.targetAddress ||
+    anomaly.target?.address ||
+    anomaly.target?.ipAddress ||
+    "";
+  const matchedTarget = targets.find(
+    (target) =>
+      (name && target.name === name) || (address && target.address === address),
+  );
+
+  if (matchedTarget?.id) return matchedTarget.id;
+  if (name) return `name:${name}`;
+  if (address) return `name:${address}`;
+  return "name:—";
+};
+
+const getAnomalyIncidentKey = (anomaly) =>
+  anomaly.incidentId || anomaly.incident?.id || "";
+
+function AIAnomalies({
+  anomalies = [],
+  targets = [],
+  incidents = [],
+  apiAvailable = true,
+}) {
   const [search, setSearch] = useState("");
   const [severityFilter, setSeverityFilter] = useState("All");
+  const [targetFilter, setTargetFilter] = useState("All");
+  const [incidentFilter, setIncidentFilter] = useState("All");
   const [selectedAnomaly, setSelectedAnomaly] = useState(null);
 
-  const filteredAnomalies = anomalies.filter((anomaly) => {
+  const anomaliesWithTarget = anomalies.map((anomaly) => ({
+    ...anomaly,
+    targetKey: getAnomalyTargetKey(anomaly, targets),
+    incidentKey: getAnomalyIncidentKey(anomaly),
+  }));
+
+  const incidentOptions = (() => {
+    const options = new Map();
+
+    incidents.forEach((incident) => {
+      if (!incident.id) return;
+      options.set(incident.id, {
+        value: incident.id,
+        label: incident.title || incident.incidentType || `Insiden ${incident.id.slice(0, 8)}`,
+        meta: incident.status || "",
+      });
+    });
+
+    anomaliesWithTarget.forEach((anomaly) => {
+      const key = anomaly.incidentKey;
+      if (!key || options.has(key)) return;
+
+      options.set(key, {
+        value: key,
+        label: anomaly.incident?.title || `Insiden ${key.slice(0, 8)}`,
+        meta: anomaly.incident?.status || "",
+      });
+    });
+
+    return Array.from(options.values()).sort((a, b) =>
+      a.label.localeCompare(b.label, "id-ID"),
+    );
+  })();
+
+  const targetOptions = (() => {
+    const options = new Map();
+
+    targets.forEach((target, index) => {
+      const value = target.id || `name:${target.name || target.address || index}`;
+      options.set(value, {
+        value,
+        label: target.name || target.address || "Tanpa target",
+        address: target.address || "",
+      });
+    });
+
+    anomaliesWithTarget.forEach((anomaly) => {
+      const key = anomaly.targetKey;
+      if (options.has(key)) return;
+
+      const address =
+        anomaly.targetAddress ||
+        anomaly.target?.address ||
+        anomaly.target?.ipAddress ||
+        "";
+      options.set(key, {
+        value: key,
+        label: anomaly.target || anomaly.targetName || address || "Tanpa target",
+        address,
+      });
+    });
+
+    return Array.from(options.values()).sort((a, b) =>
+      a.label.localeCompare(b.label, "id-ID"),
+    );
+  })();
+
+  const filteredAnomalies = anomaliesWithTarget.filter((anomaly) => {
     const searchText = search.toLowerCase();
     const matchesSearch =
       anomaly.title.toLowerCase().includes(searchText) ||
       anomaly.target.toLowerCase().includes(searchText) ||
-      anomaly.id.toLowerCase().includes(searchText);
+      anomaly.id.toLowerCase().includes(searchText) ||
+      (anomaly.incident?.title || "").toLowerCase().includes(searchText);
     const matchesSeverity = severityFilter === "All" || anomaly.severity === severityFilter;
-    return matchesSearch && matchesSeverity;
+    const matchesTarget = targetFilter === "All" || anomaly.targetKey === targetFilter;
+    const matchesIncident =
+      incidentFilter === "All" || anomaly.incidentKey === incidentFilter;
+    return matchesSearch && matchesSeverity && matchesTarget && matchesIncident;
   });
 
   const linkedCount = anomalies.filter((item) => item.incidentId).length;
@@ -93,15 +198,48 @@ function AIAnomalies({ anomalies = [], apiAvailable = true }) {
         </div>
 
         <div className="target-toolbar">
-          <label className="target-search">
-            <MagnifyingGlass size={15} weight="regular" />
-            <input
-              type="search"
-              placeholder="Cari anomali, target, atau ID..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
+          <div className="toolbar-filters">
+            <label className="target-search">
+              <MagnifyingGlass size={15} weight="regular" />
+              <input
+                type="search"
+                aria-label="Cari anomali"
+                placeholder="Cari anomali, target, atau ID..."
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+
+            <select
+              className="chart-target-select"
+              aria-label="Filter target anomali"
+              value={targetFilter}
+              onChange={(event) => setTargetFilter(event.target.value)}
+            >
+              <option value="All">Semua Target</option>
+              {targetOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                  {option.address && option.address !== option.label ? ` (${option.address})` : ""}
+                </option>
+              ))}
+            </select>
+
+            <select
+              className="chart-target-select"
+              aria-label="Filter insiden anomali"
+              value={incidentFilter}
+              onChange={(event) => setIncidentFilter(event.target.value)}
+            >
+              <option value="All">Semua Insiden</option>
+              {incidentOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                  {option.meta ? ` · ${option.meta}` : ""}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <div className="segmented-control">
             {["All", "Critical", "High", "Medium", "Low", "Unclassified"].map((item) => (

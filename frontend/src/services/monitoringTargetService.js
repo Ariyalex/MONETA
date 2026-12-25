@@ -48,6 +48,11 @@ export async function getMonitoringTargetsWithMeta() {
   }
 }
 
+export async function getMonitoringTargetById(id) {
+  const response = await api.get(`/monitoring-targets/${id}`);
+  return response.data.data.target;
+}
+
 export async function getMonitoringTargets() {
   const result = await getMonitoringTargetsWithMeta();
   return result.items;

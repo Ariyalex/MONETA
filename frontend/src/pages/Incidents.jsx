@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   DotsThree,
   MagnifyingGlass,
   Pulse,
   Warning,
-  X,
 } from "@phosphor-icons/react";
+import IncidentDetailDrawer from "../components/IncidentDetailDrawer";
 
 const normalizePriority = (incident) => {
   const priority = incident.priority;
@@ -19,15 +19,40 @@ const normalizePriority = (incident) => {
   return "Medium";
 };
 
-const titleCase = (value = "") =>
-  value.toLowerCase().replace(/(^|_)\w/g, (letter) => letter.replace("_", " ").toUpperCase());
+const getIncidentTargetKey = (incident, targets = []) => {
+  if (incident.targetId) return incident.targetId;
+  if (incident.target?.id) return incident.target.id;
 
-function Incidents({ incidents = [], apiAvailable = true, onUpdateIncident }) {
+  const name =
+    incident.targetName ||
+    (typeof incident.target === "string" ? incident.target : incident.target?.name) ||
+    "";
+  const address =
+    incident.targetAddress ||
+    incident.target?.address ||
+    incident.target?.ipAddress ||
+    "";
+  const matchedTarget = targets.find(
+    (target) =>
+      (name && target.name === name) || (address && target.address === address),
+  );
+
+  if (matchedTarget?.id) return matchedTarget.id;
+  if (name) return `name:${name}`;
+  if (address) return `name:${address}`;
+  return "name:—";
+};
+
+function Incidents({
+  incidents = [],
+  targets = [],
+  apiAvailable = true,
+  onUpdateIncident,
+}) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [targetFilter, setTargetFilter] = useState("All");
   const [selectedIncident, setSelectedIncident] = useState(null);
-  const [selectedStatus, setSelectedStatus] = useState("Open");
-  const [selectedNote, setSelectedNote] = useState("");
 
   const allIncidents = incidents.map((incident) => ({
     ...incident,
@@ -35,7 +60,41 @@ function Incidents({ incidents = [], apiAvailable = true, onUpdateIncident }) {
     created: incident.created || incident.createdAt || "—",
     assignee: incident.assignee || "—",
     status: incident.status || "Open",
+    targetKey: getIncidentTargetKey(incident, targets),
   }));
+
+  const targetOptions = (() => {
+    const options = new Map();
+
+    targets.forEach((target, index) => {
+      const value = target.id || `name:${target.name || target.address || index}`;
+      options.set(value, {
+        value,
+        label: target.name || target.address || "Tanpa target",
+        address: target.address || "",
+      });
+    });
+
+    allIncidents.forEach((incident) => {
+      const key = incident.targetKey;
+      if (options.has(key)) return;
+
+      const address =
+        incident.targetAddress ||
+        incident.target?.address ||
+        incident.target?.ipAddress ||
+        "";
+      options.set(key, {
+        value: key,
+        label: incident.target || incident.targetName || address || "Tanpa target",
+        address,
+      });
+    });
+
+    return Array.from(options.values()).sort((a, b) =>
+      a.label.localeCompare(b.label, "id-ID"),
+    );
+  })();
 
   const filteredIncidents = allIncidents.filter((incident) => {
     const searchText = search.trim().toLowerCase();
@@ -45,43 +104,13 @@ function Incidents({ incidents = [], apiAvailable = true, onUpdateIncident }) {
       (incident.id || "").toLowerCase().includes(searchText) ||
       (incident.target || "").toLowerCase().includes(searchText);
     const matchesStatus = statusFilter === "All" || incident.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    const matchesTarget = targetFilter === "All" || incident.targetKey === targetFilter;
+    return matchesSearch && matchesStatus && matchesTarget;
   });
 
   const openCount = allIncidents.filter((item) => item.status === "Open").length;
   const investigatingCount = allIncidents.filter((item) => item.status === "Investigating").length;
   const resolvedCount = allIncidents.filter((item) => item.status === "Resolved").length;
-
-  const openDetail = (incident) => {
-    setSelectedIncident(incident);
-    setSelectedStatus(incident.status);
-    setSelectedNote(incident.note || "");
-  };
-
-  const closeDetail = () => {
-    setSelectedIncident(null);
-    setSelectedNote("");
-  };
-
-  useEffect(() => {
-    const handleEscape = (event) => {
-      if (event.key === "Escape") {
-        setSelectedIncident(null);
-        setSelectedNote("");
-      }
-    };
-    window.addEventListener("keydown", handleEscape);
-    return () => window.removeEventListener("keydown", handleEscape);
-  }, []);
-
-  const handleSave = async () => {
-    const saved = await onUpdateIncident?.({
-      ...selectedIncident,
-      status: selectedStatus,
-      note: selectedNote.trim(),
-    });
-    if (saved) closeDetail();
-  };
 
   return (
     <div className="page-container">
@@ -132,16 +161,33 @@ function Incidents({ incidents = [], apiAvailable = true, onUpdateIncident }) {
         </div>
 
         <div className="target-toolbar">
-          <label className="target-search">
-            <MagnifyingGlass size={15} weight="regular" />
-            <input
-              type="search"
-              aria-label="Cari insiden"
-              placeholder="Cari insiden, ID, atau target..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
+          <div className="toolbar-filters">
+            <label className="target-search">
+              <MagnifyingGlass size={15} weight="regular" />
+              <input
+                type="search"
+                aria-label="Cari insiden"
+                placeholder="Cari insiden, ID, atau target..."
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+
+            <select
+              className="chart-target-select"
+              aria-label="Filter target insiden"
+              value={targetFilter}
+              onChange={(event) => setTargetFilter(event.target.value)}
+            >
+              <option value="All">Semua Target</option>
+              {targetOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                  {option.address && option.address !== option.label ? ` (${option.address})` : ""}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <div className="segmented-control">
             {["All", "Open", "Investigating", "Resolved", "Ignored"].map((item) => (
@@ -193,7 +239,7 @@ function Incidents({ incidents = [], apiAvailable = true, onUpdateIncident }) {
                 className="table-action"
                 title="Detail insiden"
                 aria-label={`Detail ${incident.id}`}
-                onClick={() => openDetail(incident)}
+                onClick={() => setSelectedIncident(incident)}
               >
                 <DotsThree size={18} weight="bold" />
               </button>
@@ -211,98 +257,12 @@ function Incidents({ incidents = [], apiAvailable = true, onUpdateIncident }) {
       </section>
 
       {selectedIncident && (
-        <div className="drawer-overlay" onClick={closeDetail}>
-          <aside
-            className="detail-drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="incident-detail-title"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="detail-drawer-header">
-              <div>
-                <h2 id="incident-detail-title">{selectedIncident.title}</h2>
-                <p>{selectedIncident.id}</p>
-              </div>
-              <button
-                type="button"
-                className="detail-close-button"
-                onClick={closeDetail}
-                aria-label="Tutup panel"
-              >
-                <X size={18} weight="regular" />
-              </button>
-            </div>
-
-            <div className="detail-grid">
-              <div>
-                <span>Status</span>
-                <strong>{selectedStatus}</strong>
-              </div>
-              <div>
-                <span>Prioritas</span>
-                <strong>{selectedIncident.priority}</strong>
-              </div>
-              <div>
-                <span>Target</span>
-                <strong>{selectedIncident.target || "—"}</strong>
-              </div>
-              <div>
-                <span>Waktu Deteksi</span>
-                <strong>{selectedIncident.created}</strong>
-              </div>
-            </div>
-
-            <div className="detail-meta-block">
-              <span>Deskripsi</span>
-              <p>{selectedIncident.description || "Tidak ada deskripsi tambahan."}</p>
-            </div>
-
-            <div className="detail-form">
-              <label htmlFor="incident-status">
-                Ubah Status
-                <select
-                  id="incident-status"
-                  value={selectedStatus}
-                  onChange={(event) => setSelectedStatus(event.target.value)}
-                >
-                  {(selectedIncident.apiStatus === "OPEN"
-                    ? ["OPEN", "INVESTIGATING", "RESOLVED", "IGNORED"]
-                    : selectedIncident.apiStatus === "INVESTIGATING"
-                      ? ["INVESTIGATING", "OPEN", "RESOLVED", "IGNORED"]
-                      : selectedIncident.apiStatus === "RESOLVED"
-                        ? ["RESOLVED", "OPEN"]
-                        : ["IGNORED", "OPEN"]
-                  ).map((status) => (
-                    <option key={status} value={titleCase(status)}>
-                      {titleCase(status)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label htmlFor="incident-note">
-                Catatan Penanganan
-                <textarea
-                  id="incident-note"
-                  placeholder="Tambahkan catatan pemeriksaan..."
-                  rows={3}
-                  value={selectedNote}
-                  onChange={(event) => setSelectedNote(event.target.value)}
-                />
-              </label>
-            </div>
-
-            <div className="detail-modal-actions">
-              <button type="button" className="secondary-button" onClick={closeDetail}>
-                Tutup
-              </button>
-              <button type="button" className="primary-button" onClick={handleSave}>
-                Simpan Penanganan
-              </button>
-            </div>
-          </aside>
-        </div>
+        <IncidentDetailDrawer
+          key={selectedIncident.id}
+          incident={selectedIncident}
+          onClose={() => setSelectedIncident(null)}
+          onUpdateIncident={onUpdateIncident}
+        />
       )}
     </div>
   );

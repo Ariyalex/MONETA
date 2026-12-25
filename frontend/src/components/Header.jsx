@@ -12,6 +12,7 @@ import {
 const PAGE_NAMES = {
   overview: "Overview",
   targets: "Network Targets",
+  "target-detail": "Detail Target",
   incidents: "Incidents",
   anomalies: "AI Anomalies",
   "log-detection": "Log Detection",

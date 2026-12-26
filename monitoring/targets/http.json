@@ -20,5 +20,16 @@
       "__scrape_interval__": "30s",
       "__scrape_timeout__": "6s"
     }
+  },
+  {
+    "targets": [
+      "https://demo-temp.moneta.local/health"
+    ],
+    "labels": {
+      "target_id": "d0000000-0000-4000-8000-000000000001",
+      "name": "Demo Target (Temp)",
+      "__scrape_interval__": "30s",
+      "__scrape_timeout__": "6s"
+    }
   }
 ]

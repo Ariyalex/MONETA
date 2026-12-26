@@ -3,6 +3,8 @@ import Sidebar from "./components/SidebarTemp";
 import Header from "./components/Header";
 import Dashboard from "./pages/Dashboard";
 import NetworkTargets from "./pages/NetworkTargets";
+import TargetDetail from "./pages/TargetDetail";
+import IncidentDetail from "./pages/IncidentDetail";
 import AIAnomalies from "./pages/AIAnomalies";
 import Incidents from "./pages/Incidents";
 import LogDetection from "./pages/LogDetection";
@@ -21,6 +23,12 @@ import {
 import { addIncidentNote, getIncidents, updateIncidentStatus } from "./services/incidentService";
 import { getAnomalies } from "./services/detectionResultService";
 import { checkPrometheusReady } from "./services/prometheusService";
+import {
+  buildIncidentPath,
+  buildTargetPath,
+  getPagePath,
+  parseRoute,
+} from "./utils/routes";
 
 const getErrorMessage = (error) =>
   error?.response?.data?.message || error?.message || "Terjadi kesalahan saat menghubungi API.";
@@ -72,9 +80,10 @@ const normalizeAnomaly = (result) => {
 };
 
 function App() {
-  const [activePage, setActivePage] = useState("overview");
+  const [route, setRoute] = useState(() => parseRoute(window.location.pathname));
+  const activePage = route.page;
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [returnPage, setReturnPage] = useState("overview");
+  const [returnPath, setReturnPath] = useState("/");
   const [authStatus, setAuthStatus] = useState("checking");
   const [user, setUser] = useState(null);
   const [authError, setAuthError] = useState("");
@@ -101,6 +110,50 @@ function App() {
       return true;
     }
   });
+
+  const navigate = useCallback((path, options = {}) => {
+    if (typeof window === "undefined") return;
+    const nextPath = path || "/";
+    if (window.location.pathname !== nextPath) {
+      if (options.replace) {
+        window.history.replaceState({}, "", nextPath);
+      } else {
+        window.history.pushState({}, "", nextPath);
+      }
+    }
+    setRoute(parseRoute(nextPath));
+  }, []);
+
+  const navigateToPage = useCallback(
+    (page) => navigate(getPagePath(page)),
+    [navigate],
+  );
+
+  const navigateToDestination = useCallback(
+    (destination) => {
+      if (typeof destination === "string" && destination.startsWith("/")) {
+        navigate(destination);
+      } else {
+        navigateToPage(destination);
+      }
+    },
+    [navigate, navigateToPage],
+  );
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setRoute(parseRoute(window.location.pathname));
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  useEffect(() => {
+    if (route.notFound && window.location.pathname !== "/") {
+      window.history.replaceState({}, "", "/");
+    }
+  }, [route]);
 
   const toggleNotifications = () => {
     setNotificationsEnabled((previous) => {
@@ -246,7 +299,7 @@ function App() {
       setAnomalies([]);
       setHasLoadedData(false);
       setAuthStatus("signed-out");
-      setActivePage("overview");
+      navigate("/", { replace: true });
     } catch (error) {
       setPageError(getErrorMessage(error));
     }
@@ -277,7 +330,7 @@ function App() {
         intervalSeconds: Number(formData.intervalSeconds),
         timeoutSeconds: Number(formData.timeoutSeconds),
       });
-      setActivePage("targets");
+      navigateToPage("targets");
     });
 
   const handleUpdateTarget = (id, changes, isActive) =>
@@ -303,10 +356,21 @@ function App() {
     });
 
   const openAddPage = (page) => {
-    if (activePage !== page) {
-      setReturnPage(activePage);
+    if (activePage !== "add-target" && activePage !== "profile") {
+      setReturnPath(window.location.pathname);
     }
-    setActivePage(page);
+    navigateToPage(page);
+  };
+
+  const openTargetDetail = (target) => {
+    if (!target?.id) return;
+    navigate(buildTargetPath(target));
+  };
+
+  const openIncidentDetail = (incident) => {
+    if (!incident?.id) return;
+    const parentTargetId = activePage === "target-detail" ? route.targetId : null;
+    navigate(buildIncidentPath(incident, parentTargetId));
   };
 
   if (authStatus === "checking" || authStatus === "error") {
@@ -349,7 +413,7 @@ function App() {
       .map((incident) => ({
         key: `incident-${incident.id}`,
         kind: "incident",
-        page: "incidents",
+        page: buildIncidentPath(incident),
         title: incident.title,
         target: incident.target,
         detail: `${incident.priority} · ${incident.status}`,
@@ -357,7 +421,7 @@ function App() {
     ...anomalies.slice(0, 3).map((anomaly) => ({
       key: `anomaly-${anomaly.id}`,
       kind: "anomaly",
-      page: "anomalies",
+      page: "/ai-anomalies",
       title: anomaly.title,
       target: anomaly.target,
       detail: anomaly.time,
@@ -376,9 +440,9 @@ function App() {
             prometheusConnected={prometheusConnected}
             apiCapabilities={apiCapabilities}
             onAddTarget={() => openAddPage("add-target")}
-            onViewTargets={() => setActivePage("targets")}
-            onViewIncidents={() => setActivePage("incidents")}
-            onViewAnomalies={() => setActivePage("anomalies")}
+            onViewTargets={() => navigateToPage("targets")}
+            onViewIncidents={() => navigateToPage("incidents")}
+            onViewAnomalies={() => navigateToPage("anomalies")}
           />
         );
       case "targets":
@@ -388,15 +452,49 @@ function App() {
             apiAvailable={apiCapabilities.targets}
             targetSource={targetSource}
             onAddTarget={() => openAddPage("add-target")}
+            onViewTarget={openTargetDetail}
+            onRefresh={loadData}
+          />
+        );
+      case "target-detail":
+        return (
+          <TargetDetail
+            key={route.targetId || "target-detail"}
+            targetId={route.targetId}
+            targets={targets}
+            incidents={incidents}
+            anomalies={anomalies}
+            apiAvailable={apiCapabilities.targets}
+            targetSource={targetSource}
+            onBack={() => navigateToPage("targets")}
+            onRefresh={loadData}
             onUpdateTarget={handleUpdateTarget}
             onDeleteTarget={handleDeleteTarget}
+            onViewIncident={openIncidentDetail}
+          />
+        );
+      case "incident-detail":
+        return (
+          <IncidentDetail
+            key={`${route.targetId || "incidents"}-${route.incidentId || "none"}`}
+            incidentId={route.incidentId}
+            incidents={incidents}
+            onBack={() => navigate(route.backPath || "/incidents")}
             onRefresh={loadData}
+            onUpdateIncident={handleUpdateIncident}
+            backLabel={
+              route.backPage === "target-detail"
+                ? "Kembali ke Detail Target"
+                : "Kembali ke Incidents"
+            }
           />
         );
       case "anomalies":
         return (
           <AIAnomalies
             anomalies={anomalies}
+            targets={targets}
+            incidents={incidents}
             apiAvailable={apiCapabilities.anomalies}
           />
         );
@@ -404,6 +502,7 @@ function App() {
         return (
           <LogDetection
             anomalies={anomalies}
+            targets={targets}
             apiAvailable={apiCapabilities.anomalies}
           />
         );
@@ -411,19 +510,20 @@ function App() {
         return (
           <Incidents
             incidents={incidents}
+            targets={targets}
             apiAvailable={apiCapabilities.incidents}
-            onUpdateIncident={handleUpdateIncident}
+            onViewIncident={openIncidentDetail}
           />
         );
       case "add-target":
         return (
           <AddTarget
-            onCancel={() => setActivePage(returnPage)}
+            onCancel={() => navigate(returnPath)}
             onSubmit={handleAddTarget}
           />
         );
       case "profile":
-        return <Profile user={user} onCancel={() => setActivePage(returnPage)} />;
+        return <Profile user={user} onCancel={() => navigate(returnPath)} />;
       default:
         return null;
     }
@@ -433,7 +533,7 @@ function App() {
     <div className="app-container">
       <Sidebar
         activePage={activePage}
-        setActivePage={setActivePage}
+        setActivePage={navigateToPage}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         user={user}
@@ -444,10 +544,11 @@ function App() {
       <div className="main-content">
         <Header
           activePage={activePage}
+          route={route}
           user={user}
           prometheusConnected={prometheusConnected}
           onNavigate={openAddPage}
-          onSelectPage={setActivePage}
+          onSelectPage={navigateToDestination}
           onLogout={handleLogout}
           notifications={notifications}
           notificationsEnabled={notificationsEnabled}

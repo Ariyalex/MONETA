@@ -19,6 +19,30 @@ export async function getIncidents() {
   return items;
 }
 
+export async function getIncidentById(id) {
+  const response = await api.get(`/incidents/${id}`);
+  return response.data.data;
+}
+
+export async function getIncidentEvents(id) {
+  const items = [];
+  let page = 1;
+  let hasNextPage = true;
+
+  while (hasNextPage) {
+    const response = await api.get(`/incidents/${id}/events`, {
+      params: { page, limit: 100 },
+    });
+    const result = response.data.data;
+
+    items.push(...(result.items || []));
+    hasNextPage = page < (result.pagination?.totalPages ?? 0);
+    page += 1;
+  }
+
+  return items;
+}
+
 export async function updateIncidentStatus(id, status, note) {
   const response = await api.patch(`/incidents/${id}/status`, {
     status,

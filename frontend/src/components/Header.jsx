@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   Bell,
   BellSlash,
@@ -8,20 +8,51 @@ import {
   SignOut,
   UserCircle,
 } from "@phosphor-icons/react";
+import { buildTargetPath, getPagePath } from "../utils/routes";
 
-const PAGE_NAMES = {
-  overview: "Overview",
-  targets: "Network Targets",
-  incidents: "Incidents",
-  anomalies: "AI Anomalies",
-  "log-detection": "Log Detection",
-  "add-target": "Tambah Target",
-  profile: "Profil Akun",
+const getBreadcrumbItems = (activePage, route) => {
+  switch (activePage) {
+    case "targets":
+      return [{ label: "Network Targets" }];
+    case "target-detail":
+      return [
+        { label: "Network Targets", path: getPagePath("targets") },
+        { label: "Detail Target" },
+      ];
+    case "incidents":
+      return [{ label: "Incidents" }];
+    case "incident-detail":
+      if (route?.targetId) {
+        return [
+          { label: "Network Targets", path: getPagePath("targets") },
+          { label: "Detail Target", path: buildTargetPath(route.targetId) },
+          { label: "Detail Insiden" },
+        ];
+      }
+      return [
+        { label: "Incidents", path: getPagePath("incidents") },
+        { label: "Detail Insiden" },
+      ];
+    case "anomalies":
+      return [{ label: "AI Anomalies" }];
+    case "log-detection":
+      return [{ label: "Log Detection" }];
+    case "add-target":
+      return [
+        { label: "Network Targets", path: getPagePath("targets") },
+        { label: "Tambah Target" },
+      ];
+    case "profile":
+      return [{ label: "Profil Akun" }];
+    default:
+      return [{ label: "Overview" }];
+  }
 };
 
 function Header({
   onMenuClick,
   activePage,
+  route,
   prometheusConnected,
   onNavigate,
   onSelectPage,
@@ -67,6 +98,21 @@ function Header({
     onSelectPage?.(item.page);
   };
 
+  const handleBreadcrumbClick = (event, path) => {
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    event.preventDefault();
+    onSelectPage?.(path);
+  };
+
+  const breadcrumbItems = getBreadcrumbItems(activePage, route);
   const visibleNotifications = notificationsEnabled ? notifications : [];
 
   return (
@@ -82,9 +128,32 @@ function Header({
         </button>
 
         <nav className="breadcrumb" aria-label="Navigasi halaman">
-          <span>MONETA</span>
-          <CaretRight size={13} weight="regular" />
-          <strong>{PAGE_NAMES[activePage] || "Overview"}</strong>
+          <a
+            href="/"
+            onClick={(event) => handleBreadcrumbClick(event, "/")}
+          >
+            MONETA
+          </a>
+          {breadcrumbItems.map((item, index) => {
+            const isCurrent = index === breadcrumbItems.length - 1;
+            return (
+              <Fragment key={`${item.label}-${index}`}>
+                <CaretRight size={13} weight="regular" aria-hidden="true" />
+                {item.path && !isCurrent ? (
+                  <a
+                    href={item.path}
+                    onClick={(event) => handleBreadcrumbClick(event, item.path)}
+                  >
+                    {item.label}
+                  </a>
+                ) : (
+                  <strong aria-current={isCurrent ? "page" : undefined}>
+                    {item.label}
+                  </strong>
+                )}
+              </Fragment>
+            );
+          })}
         </nav>
       </div>
 

@@ -124,90 +124,88 @@ function Dashboard({
           </div>
         </section>
 
-        <div className="overview-side-stack">
-          <section className="panel-surface">
-            <div className="panel-header">
-              <div>
-                <h2>Insiden Aktif</h2>
-                <p>Gangguan jaringan yang menunggu penanganan.</p>
+        <section className="panel-surface">
+          <div className="panel-header">
+            <div>
+              <h2>Insiden Aktif</h2>
+              <p>Gangguan jaringan yang menunggu penanganan.</p>
+            </div>
+            <span className="count-chip">{activeIncidents.length}</span>
+          </div>
+
+          <div className="compact-list">
+            {activeIncidents.slice(0, 4).map((incident) => (
+              <div className="compact-row" key={incident.id}>
+                <div className="compact-row-icon warn">
+                  <Warning size={15} weight="regular" />
+                </div>
+                <div className="compact-row-body">
+                  <div className="compact-row-top">
+                    <strong>{incident.title}</strong>
+                    <span className={`severity-badge ${incident.priority.toLowerCase()}`}>
+                      {incident.priority}
+                    </span>
+                  </div>
+                  <span>{incident.target} · {incident.status}</span>
+                </div>
               </div>
-              <span className="count-chip">{activeIncidents.length}</span>
-            </div>
-
-            <div className="compact-list">
-              {activeIncidents.slice(0, 4).map((incident) => (
-                <div className="compact-row" key={incident.id}>
-                  <div className="compact-row-icon warn">
-                    <Warning size={15} weight="regular" />
-                  </div>
-                  <div className="compact-row-body">
-                    <div className="compact-row-top">
-                      <strong>{incident.title}</strong>
-                      <span className={`severity-badge ${incident.priority.toLowerCase()}`}>
-                        {incident.priority}
-                      </span>
-                    </div>
-                    <span>{incident.target} · {incident.status}</span>
-                  </div>
-                </div>
-              ))}
-              {activeIncidents.length === 0 && (
-                <div className="empty-inline">
-                  {apiCapabilities.incidents === false
-                    ? "Endpoint /api/incidents belum aktif di backend."
-                    : "Tidak ada insiden aktif."}
-                </div>
-              )}
-            </div>
-
-            <div className="panel-footer">
-              <button type="button" className="text-link-button" onClick={onViewIncidents}>
-                Lihat semua insiden <ArrowUpRight size={14} weight="regular" />
-              </button>
-            </div>
-          </section>
-
-          <section className="panel-surface">
-            <div className="panel-header">
-              <div>
-                <h2>Deteksi Anomali</h2>
-                <p>Hasil analisis model Isolation Forest terbaru.</p>
+            ))}
+            {activeIncidents.length === 0 && (
+              <div className="empty-inline">
+                {apiCapabilities.incidents === false
+                  ? "Endpoint /api/incidents belum aktif di backend."
+                  : "Tidak ada insiden aktif."}
               </div>
-            </div>
+            )}
+          </div>
 
-            <div className="compact-list">
-              {recentAnomalies.map((anomaly) => (
-                <div className="compact-row" key={anomaly.id}>
-                  <div className="compact-row-icon accent">
-                    <Brain size={15} weight="regular" />
-                  </div>
-                  <div className="compact-row-body">
-                    <div className="compact-row-top">
-                      <strong>{anomaly.title}</strong>
-                      <span className={`severity-badge ${anomaly.severity.toLowerCase()}`}>
-                        {anomaly.severity}
-                      </span>
-                    </div>
-                    <span>{anomaly.target} · {anomaly.time}</span>
-                  </div>
-                </div>
-              ))}
-              {recentAnomalies.length === 0 && (
-                <div className="empty-inline">
-                  {apiCapabilities.anomalies === false
-                    ? "Endpoint /api/detection-results belum aktif di backend."
-                    : "Belum ada anomali terdeteksi."}
-                </div>
-              )}
-            </div>
+          <div className="panel-footer">
+            <button type="button" className="text-link-button" onClick={onViewIncidents}>
+              Lihat semua insiden <ArrowUpRight size={14} weight="regular" />
+            </button>
+          </div>
+        </section>
 
-            <div className="panel-footer">
-              <button type="button" className="text-link-button" onClick={onViewAnomalies}>
-                Buka AI Anomalies <ArrowUpRight size={14} weight="regular" />
-              </button>
+        <section className="panel-surface">
+          <div className="panel-header">
+            <div>
+              <h2>Deteksi Anomali</h2>
+              <p>Hasil analisis model Isolation Forest terbaru.</p>
             </div>
-          </section>
-        </div>
+          </div>
+
+          <div className="compact-list">
+            {recentAnomalies.map((anomaly) => (
+              <div className="compact-row" key={anomaly.id}>
+                <div className="compact-row-icon accent">
+                  <Brain size={15} weight="regular" />
+                </div>
+                <div className="compact-row-body">
+                  <div className="compact-row-top">
+                    <strong>{anomaly.title}</strong>
+                    <span className={`severity-badge ${anomaly.severity.toLowerCase()}`}>
+                      {anomaly.severity}
+                    </span>
+                  </div>
+                  <span>{anomaly.target} · {anomaly.time}</span>
+                </div>
+              </div>
+            ))}
+            {recentAnomalies.length === 0 && (
+              <div className="empty-inline">
+                {apiCapabilities.anomalies === false
+                  ? "Endpoint /api/detection-results belum aktif di backend."
+                  : "Belum ada anomali terdeteksi."}
+              </div>
+            )}
+          </div>
+
+          <div className="panel-footer">
+            <button type="button" className="text-link-button" onClick={onViewAnomalies}>
+              Buka AI Anomalies <ArrowUpRight size={14} weight="regular" />
+            </button>
+          </div>
+        </section>
       </div>
     </div>
   );

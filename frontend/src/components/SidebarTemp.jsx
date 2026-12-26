@@ -55,7 +55,10 @@ function Sidebar({
         <nav className="sidebar-nav" aria-label="Menu utama">
           {MENU_ITEMS.map((item) => {
             const Icon = item.icon;
-            const isActive = activePage === item.id;
+            const isActive =
+              activePage === item.id ||
+              (activePage === "target-detail" && item.id === "targets") ||
+              (activePage === "incident-detail" && item.id === "incidents");
             return (
               <button
                 key={item.id}

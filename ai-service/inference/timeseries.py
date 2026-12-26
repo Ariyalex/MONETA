@@ -46,7 +46,7 @@ def _merge(series: list[Series]) -> dict[float, float]:
 
 def align_to_grid(grid: np.ndarray, raw: dict[str, list[Series]]) -> pd.DataFrame:
     df = pd.DataFrame(index=pd.Index(grid, name="ts"))
-    for name in METRICS:
+    for name in dict.fromkeys((*METRICS, *raw)):  # raw bisa berisi kolom fase tambahan
         merged = _merge(raw.get(name) or [])
         df[name] = [merged.get(ts, np.nan) for ts in grid]
     return df

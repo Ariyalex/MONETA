@@ -66,7 +66,9 @@ class InferenceSettings:
 
     # Identitas model yang dikirim ke backend
     model_name: str = "moneta-probe-anomaly-detector"
-    model_version: str = "probe-if-1.0.0"
+    model_version: str = "probe-if-2.0.0"
+    # Model per target dari tim AI; target tanpa model memakai Isolation Forest on-the-fly
+    probe_models_dir: Path = APP_DIR / "model" / "moneta_if_models"
 
     # Detector
     min_baseline_windows: int = 12
@@ -96,7 +98,8 @@ class InferenceSettings:
             outbox_dir=Path(os.getenv("OUTBOX_DIR") or APP_DIR / "data" / "outbox"),
             outbox_max_age_seconds=_int("OUTBOX_MAX_AGE_SECONDS", 24 * 3600, 60),
             model_name=os.getenv("PROBE_MODEL_NAME", "moneta-probe-anomaly-detector"),
-            model_version=os.getenv("PROBE_MODEL_VERSION", "probe-if-1.0.0"),
+            model_version=os.getenv("PROBE_MODEL_VERSION", "probe-if-2.0.0"),
+            probe_models_dir=Path(os.getenv("PROBE_MODELS_DIR") or APP_DIR / "model" / "moneta_if_models"),
             min_baseline_windows=_int("MIN_BASELINE_WINDOWS", 12, 2),
             if_min_score_threshold=_float("IF_MIN_SCORE_THRESHOLD", 0.6),
         )

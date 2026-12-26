@@ -25,6 +25,7 @@ def client(monkeypatch, tmp_path):
 def test_health_reports_pipeline(client):
     body = client.get("/health").json()
     assert body["status"] == "ok" and body["inference_pipeline"] == "running"
+    assert body["probe_models"] == 4
 
 
 def test_status_requires_key(client):
@@ -54,3 +55,52 @@ def test_pipeline_disabled_returns_503(monkeypatch):
         assert c.get("/health").json()["inference_pipeline"] == "stopped"
         assert c.post("/v1/inference/run", headers=H).status_code == 503
 
+
+
+# --- Model LUFlow (/predict) -------------------------------------------------
+# contoh flow dari README_ENDPOINT.md pembuat model
+FLOW = {"avg_ipt": 318.0, "bytes_in": 270, "bytes_out": 192, "dest_port": 445, "duration": 2.249657,
+        "entropy": 4.580617, "num_pkts_in": 7, "num_pkts_out": 9, "proto": 6, "src_port": 7165,
+        "time_end": 1592580571470105, "time_start": 1592580569220448, "total_entropy": 2116.2454}
+TARGET = "8d0386ca-b58b-432a-b3e5-dfb35f8130f5"
+
+
+def test_health_reports_model(client):
+    assert client.get("/health").json()["luflow_model"]["loaded"] is True
+
+
+def test_predict_requires_key(client):
+    assert client.post("/predict", json={"flows": [FLOW]}).status_code == 401
+
+
+def test_predict_without_target_only_scores(client):
+    r = client.post("/predict", json={"flows": [FLOW, FLOW]}, headers=H)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["n_flows"] == 2 and "backend" not in body
+    p = body["predictions"][0]
+    assert p["anomaly_score"] > 0 and p["is_anomaly"] == (p["anomaly_score"] >= body["threshold"])
+    assert client.post("/predict", json={"flows": []}, headers=H).status_code == 400
+
+
+def test_predict_with_target_is_sent_to_backend_or_queued(client, tmp_path):
+    # backend tidak terjangkau -> batch disimpan di outbox (dikirim ulang scheduler, runId sama)
+    r = client.post("/predict", json={"flows": [FLOW], "targetId": TARGET}, headers=H)
+    assert r.status_code == 200, r.text
+    sent = r.json()["backend"]
+    assert sent["status"] == "queued" and (tmp_path / "outbox" / f"{sent['runId']}-000.json").exists()
+
+    csv = ",".join(FLOW) + "\n" + ",".join(str(v) for v in FLOW.values()) + "\n"
+    r = client.post("/predict_csv", files={"file": ("flows.csv", csv, "text/csv")}, data={"targetId": TARGET},
+                    headers=H)
+    assert r.status_code == 200 and r.json()["backend"]["status"] == "queued"
+    assert client.post("/predict", json={"flows": [FLOW], "targetId": "bukan-uuid"}, headers=H).status_code == 422
+
+
+def test_predict_with_target_needs_pipeline(monkeypatch):
+    monkeypatch.setenv("API_KEY", "test-key")
+    monkeypatch.setenv("INFERENCE_ENABLED", "false")
+    from main import app
+    with TestClient(app) as c:
+        assert c.post("/predict", json={"flows": [FLOW]}, headers=H).status_code == 200
+        assert c.post("/predict", json={"flows": [FLOW], "targetId": TARGET}, headers=H).status_code == 503

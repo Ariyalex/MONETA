@@ -3,6 +3,7 @@ import asyncio
 import json
 import re
 import uuid
+import zlib
 from urllib.parse import parse_qs
 
 import httpx
@@ -174,6 +175,20 @@ def test_cycle_detects_scenarios_and_sends_valid_batch(tmp_path):
     assert down["isAnomaly"] is True and down["incidentType"] in {"TARGET_DOWN", "HTTP_ERROR"}
     assert down["severity"] == "CRITICAL"
     assert nodata["isAnomaly"] is False and nodata["reasonCodes"] == ["NO_DATA"]
+
+
+@pytest.mark.parametrize("seed", [49, 5015, 5034])
+def test_large_slowdown_is_detected_when_model_score_saturates(tmp_path, monkeypatch, seed):
+    # Pada seed ini baseline punya window ganjil sehingga ambang model > skor maksimum yang bisa dicapai.
+    monkeypatch.setitem(globals(), "hash", lambda key: zlib.crc32(repr((seed, key)).encode()))
+    targets = make_targets(1)
+    runner, _, backend = build(tmp_path, {targets[0]["id"]: "slow"}, targets)
+    run(runner.run_cycle())
+    r = backend.posts[0]["results"][0]
+    check_contract(backend.posts[0])
+    assert r["features"]["model"]["modelFlag"] is False
+    assert r["isAnomaly"] is True and r["incidentType"] == "HIGH_LATENCY" and r["severity"] == "HIGH"
+    assert "ABOVE_BASELINE_RANGE" in r["reasonCodes"] and "MODEL_OUTLIER" not in r["reasonCodes"]
 
 
 def test_cold_start_uses_rules_only(tmp_path):

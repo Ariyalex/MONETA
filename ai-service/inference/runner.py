@@ -3,9 +3,10 @@
 Satu cycle:
   0. kirim ulang batch tertunda di outbox (payload & runId identik)
   1. GET target aktif dari backend
-  2. per target: query_range Prometheus (baseline + window) by target_id
+  2. per target: query_range Prometheus (baseline + window) by target_id, plus durasi per fase bila
+     target punya model dari tim AI
   3. preprocessing + feature extraction
-  4. anomaly detection (Isolation Forest + aturan)
+  4. anomaly detection (model tim AI atau Isolation Forest on-the-fly, + aturan)
   5. bentuk payload batch (1 runId per cycle, dipecah per 15 result)
   6. POST ke backend dengan retry; gagal -> outbox
 """
@@ -25,8 +26,9 @@ import numpy as np
 
 from .backend import BackendClient, BackendError, MonitoringTarget, SubmitOutcome, SubmitStatus
 from .config import InferenceSettings
-from .detector import Detection, detect
+from .detector import Detection, detect, summarize_probe_scores
 from .outbox import Outbox
+from .probe_models import ProbeModel, find_probe_model, load_probe_models
 from .prometheus import PrometheusClient, PrometheusError, compute_step, target_selector
 from .timeseries import (
     Arrays, WindowSpec, align_to_grid, clean, extract_window_features, make_grid, sliding_windows,
@@ -95,6 +97,7 @@ class InferenceRunner:
             sleep=sleep,
         )
         self.outbox = Outbox(settings.outbox_dir, clock=clock)
+        self.probe_models = load_probe_models(settings.probe_models_dir)
         self.clock = clock
         self._sleep = sleep
         self._lock = asyncio.Lock()
@@ -115,7 +118,7 @@ class InferenceRunner:
         return math.floor((now - self.s.evaluation_delay_seconds) / i) * i
 
     # ------------------------------------------------------------------ fetch
-    async def _fetch(self, t: MonitoringTarget, window_start: float, window_end: float):
+    async def _fetch(self, t: MonitoringTarget, window_end: float, model: ProbeModel | None):
         total = self.s.baseline_seconds + self.s.window_seconds
         step = compute_step(total, t.interval_seconds, self.s.min_step_seconds)
         n = math.ceil(total / step)
@@ -128,13 +131,22 @@ class InferenceRunner:
         }
         if t.probe_type in ("HTTP", "HTTPS"):
             queries["http_status"] = f"max by (target_id) (probe_http_status_code{sel})"
+        if model and model.phase_metric:
+            queries["phases"] = f"avg by (target_id, phase) ({model.phase_metric}{sel})"
         names = list(queries)
         res = await asyncio.gather(*(self.prom.query_range(queries[k], start, window_end, step) for k in names))
-        return make_grid(start, window_end, step), dict(zip(names, res)), step
+        raw = dict(zip(names, res))
+        phases = raw.pop("phases", [])
+        if model:
+            for column, phase in model.phases.items():
+                raw[column] = [s for s in phases if s.labels.get("phase") == phase]
+        return make_grid(start, window_end, step), raw, step
 
     # --------------------------------------------------------------- analyze
-    def _analyze(self, t: MonitoringTarget, grid, raw, step: int, window_start: float) -> Detection:
-        arr = Arrays.from_frame(clean(align_to_grid(grid, raw)))
+    def _analyze(self, t: MonitoringTarget, grid, raw, step: int, window_start: float,
+                 model: ProbeModel | None) -> Detection:
+        df = clean(align_to_grid(grid, raw))
+        arr = Arrays.from_frame(df)
         split = int(np.searchsorted(arr.ts, window_start, side="right"))  # ts > window_start = window kini
         base, cur = arr.slice(0, split), arr.slice(split, len(arr))
         points = max(len(cur), 1)
@@ -147,12 +159,14 @@ class InferenceRunner:
             if len(baseline) >= MAX_BASELINE_WINDOWS:
                 break
         current["stepSeconds"] = step
-        return detect(t, current, baseline, self.s)
+        probe = summarize_probe_scores(model, model.score(df), window_start) if model else None
+        return detect(t, current, baseline, self.s, probe)
 
     async def _process_target(self, t, sem, window_start, window_end):
         async with sem:
-            grid, raw, step = await self._fetch(t, window_start, window_end)
-            return await asyncio.to_thread(self._analyze, t, grid, raw, step, window_start)
+            model = find_probe_model(self.probe_models, t)
+            grid, raw, step = await self._fetch(t, window_end, model)
+            return await asyncio.to_thread(self._analyze, t, grid, raw, step, window_start, model)
 
     # ---------------------------------------------------------------- deliver
     async def _deliver(self, payload: dict[str, Any], batch_index: int, attempts: int | None = None,

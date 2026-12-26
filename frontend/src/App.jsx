@@ -544,6 +544,7 @@ function App() {
       <div className="main-content">
         <Header
           activePage={activePage}
+          route={route}
           user={user}
           prometheusConnected={prometheusConnected}
           onNavigate={openAddPage}

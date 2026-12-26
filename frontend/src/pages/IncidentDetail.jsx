@@ -268,7 +268,7 @@ function IncidentDetail({
       </div>
 
       <div className="incident-detail-top">
-        <section className="panel-surface target-detail-section">
+        <section className="panel-surface target-detail-section incident-info-card">
           <div className="panel-header">
             <div>
               <h2>Informasi Insiden</h2>
@@ -305,11 +305,13 @@ function IncidentDetail({
 
           <div className="detail-meta-block target-detail-meta">
             <span>Deskripsi</span>
-            <p>{incident.description || "Tidak ada deskripsi tambahan."}</p>
+            <p tabIndex={0} aria-label="Deskripsi insiden">
+              {incident.description || "Tidak ada deskripsi tambahan."}
+            </p>
           </div>
         </section>
 
-        <section className="panel-surface target-detail-section">
+        <section className="panel-surface target-detail-section incident-timeline-card">
           <div className="panel-header">
             <div>
               <h2>Timeline Penanganan</h2>

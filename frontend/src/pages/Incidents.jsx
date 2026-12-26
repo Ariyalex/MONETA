@@ -1,11 +1,7 @@
 import { useState } from "react";
-import {
-  DotsThree,
-  MagnifyingGlass,
-  Pulse,
-  Warning,
-} from "@phosphor-icons/react";
+import { MagnifyingGlass, Pulse, Warning } from "@phosphor-icons/react";
 import Pagination from "../components/Pagination";
+import { buildIncidentPath } from "../utils/routes";
 
 const PAGE_SIZE = 8;
 
@@ -223,7 +219,24 @@ function Incidents({
 
         <div className="stream-list">
           {pagedIncidents.map((incident) => (
-            <article className="stream-item" key={incident.id}>
+            <a
+              className="stream-item stream-item-link"
+              key={incident.id}
+              href={buildIncidentPath(incident)}
+              onClick={(event) => {
+                if (
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                ) {
+                  return;
+                }
+                event.preventDefault();
+                onViewIncident?.(incident);
+              }}
+            >
               <div className={`stream-icon ${incident.priority.toLowerCase()}`}>
                 <Warning size={18} weight="regular" />
               </div>
@@ -251,17 +264,7 @@ function Incidents({
                   <span>{incident.created}</span>
                 </div>
               </div>
-
-              <button
-                type="button"
-                className="table-action"
-                title="Buka halaman detail insiden"
-                aria-label={`Detail ${incident.id}`}
-                onClick={() => onViewIncident?.(incident)}
-              >
-                <DotsThree size={18} weight="bold" />
-              </button>
-            </article>
+            </a>
           ))}
 
           {filteredIncidents.length === 0 && (
@@ -277,10 +280,6 @@ function Incidents({
           onPageChange={setPage}
           itemLabel="insiden"
         />
-
-        <div className="table-footer">
-          Menampilkan {filteredIncidents.length} dari {allIncidents.length} insiden
-        </div>
       </section>
     </div>
   );

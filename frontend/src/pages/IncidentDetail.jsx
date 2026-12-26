@@ -4,6 +4,8 @@ import {
   ArrowsClockwise,
   Brain,
   Clock,
+  PencilSimple,
+  X,
 } from "@phosphor-icons/react";
 import Pagination from "../components/Pagination";
 import { getIncidentEvents } from "../services/incidentService";
@@ -59,10 +61,15 @@ function IncidentDetail({
   onUpdateIncident,
   backLabel = "Kembali ke Incidents",
 }) {
-  const incident = incidents.find((item) => item.id === incidentId) || null;
+  const incident =
+    incidents.find((item) => item.id === incidentId || item.title === incidentId) ||
+    null;
+  const apiIncidentId =
+    incident?.id || (incidentId && UUID_RE.test(incidentId) ? incidentId : null);
 
   const [selectedStatus, setSelectedStatus] = useState(incident?.status || "Open");
   const [selectedNote, setSelectedNote] = useState("");
+  const [handlingOpen, setHandlingOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
 
@@ -73,7 +80,7 @@ function IncidentDetail({
 
   const [detections, setDetections] = useState([]);
   const [detectionsLoading, setDetectionsLoading] = useState(
-    () => Boolean(incidentId && UUID_RE.test(incidentId)),
+    () => Boolean(apiIncidentId && UUID_RE.test(apiIncidentId)),
   );
   const [detectionsError, setDetectionsError] = useState("");
   const [detectionPage, setDetectionPage] = useState(1);
@@ -85,11 +92,11 @@ function IncidentDetail({
   });
 
   useEffect(() => {
-    if (!incidentId) return undefined;
+    if (!apiIncidentId) return undefined;
 
     let active = true;
 
-    getIncidentEvents(incidentId)
+    getIncidentEvents(apiIncidentId)
       .then((items) => {
         if (!active) return;
         setEvents(items);
@@ -110,14 +117,14 @@ function IncidentDetail({
     return () => {
       active = false;
     };
-  }, [incidentId, reloadToken]);
+  }, [apiIncidentId, reloadToken]);
 
   useEffect(() => {
-    if (!incidentId || !UUID_RE.test(incidentId)) return undefined;
+    if (!apiIncidentId || !UUID_RE.test(apiIncidentId)) return undefined;
 
     let active = true;
 
-    getDetectionResultsPage({ incidentId }, detectionPage, DETECTION_PAGE_SIZE)
+    getDetectionResultsPage({ incidentId: apiIncidentId }, detectionPage, DETECTION_PAGE_SIZE)
       .then((result) => {
         if (!active) return;
         setDetections(result.items);
@@ -140,7 +147,20 @@ function IncidentDetail({
     return () => {
       active = false;
     };
-  }, [incidentId, detectionPage, reloadToken]);
+  }, [apiIncidentId, detectionPage, reloadToken]);
+
+  useEffect(() => {
+    if (!handlingOpen) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape" && !saving) {
+        setHandlingOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [handlingOpen, saving]);
 
   const handleRefresh = () => {
     setEventsLoading(true);
@@ -157,6 +177,17 @@ function IncidentDetail({
     setDetectionsError("");
   };
 
+  const openHandlingDialog = () => {
+    setSelectedStatus(incident?.status || "Open");
+    setSelectedNote("");
+    setHandlingOpen(true);
+  };
+
+  const closeHandlingDialog = () => {
+    if (saving) return;
+    setHandlingOpen(false);
+  };
+
   const handleSave = async () => {
     if (saving || !incident) return;
     setSaving(true);
@@ -167,6 +198,7 @@ function IncidentDetail({
         note: selectedNote.trim(),
       });
       if (saved) {
+        setHandlingOpen(false);
         setSelectedNote("");
         setEventsLoading(true);
         setDetectionsLoading(true);
@@ -220,6 +252,14 @@ function IncidentDetail({
         </div>
 
         <div className="heading-actions">
+          <button
+            type="button"
+            className="primary-button"
+            onClick={openHandlingDialog}
+          >
+            <PencilSimple size={15} weight="regular" />
+            Tangani Insiden
+          </button>
           <button type="button" className="secondary-button" onClick={handleRefresh}>
             <ArrowsClockwise size={15} weight="regular" />
             Muat ulang
@@ -227,46 +267,127 @@ function IncidentDetail({
         </div>
       </div>
 
-      <section className="panel-surface target-detail-section">
-        <div className="panel-header">
-          <div>
-            <h2>Informasi Insiden</h2>
-            <p>Ringkasan insiden dan target yang terdampak.</p>
+      <div className="incident-detail-top">
+        <section className="panel-surface target-detail-section">
+          <div className="panel-header">
+            <div>
+              <h2>Informasi Insiden</h2>
+              <p>Ringkasan insiden dan target yang terdampak.</p>
+            </div>
           </div>
-        </div>
 
-        <div className="detail-grid target-detail-grid">
-          <div>
-            <span>Status</span>
-            <strong>{incident.status}</strong>
+          <div className="detail-grid target-detail-grid">
+            <div>
+              <span>Status</span>
+              <strong>{incident.status}</strong>
+            </div>
+            <div>
+              <span>Prioritas</span>
+              <strong>{incident.priority}</strong>
+            </div>
+            <div>
+              <span>Target</span>
+              <strong>{incident.target || "—"}</strong>
+            </div>
+            <div>
+              <span>Waktu Deteksi</span>
+              <strong>{incident.created}</strong>
+            </div>
+            <div>
+              <span>Tipe Insiden</span>
+              <strong>{incident.incidentType || "—"}</strong>
+            </div>
+            <div>
+              <span>Terakhir Terlihat</span>
+              <strong>{formatDate(incident.lastSeenAt)}</strong>
+            </div>
           </div>
-          <div>
-            <span>Prioritas</span>
-            <strong>{incident.priority}</strong>
-          </div>
-          <div>
-            <span>Target</span>
-            <strong>{incident.target || "—"}</strong>
-          </div>
-          <div>
-            <span>Waktu Deteksi</span>
-            <strong>{incident.created}</strong>
-          </div>
-          <div>
-            <span>Tipe Insiden</span>
-            <strong>{incident.incidentType || "—"}</strong>
-          </div>
-          <div>
-            <span>Terakhir Terlihat</span>
-            <strong>{formatDate(incident.lastSeenAt)}</strong>
-          </div>
-        </div>
 
-        <div className="detail-meta-block target-detail-meta">
-          <span>Deskripsi</span>
-          <p>{incident.description || "Tidak ada deskripsi tambahan."}</p>
-        </div>
-      </section>
+          <div className="detail-meta-block target-detail-meta">
+            <span>Deskripsi</span>
+            <p>{incident.description || "Tidak ada deskripsi tambahan."}</p>
+          </div>
+        </section>
+
+        <section className="panel-surface target-detail-section">
+          <div className="panel-header">
+            <div>
+              <h2>Timeline Penanganan</h2>
+              <p>Riwayat perubahan status, prioritas, dan catatan insiden.</p>
+            </div>
+            <span className="source-chip">
+              {eventsLoading ? "Memuat..." : `${events.length} kejadian`}
+            </span>
+          </div>
+
+          <div className="incident-timeline target-detail-timeline">
+            {eventsLoading && (
+              <div className="incident-timeline-empty">Memuat riwayat perubahan...</div>
+            )}
+
+            {!eventsLoading && eventsError && (
+              <div className="incident-timeline-empty error">{eventsError}</div>
+            )}
+
+            {!eventsLoading && !eventsError && events.length === 0 && (
+              <div className="incident-timeline-empty">
+                Belum ada riwayat perubahan untuk insiden ini.
+              </div>
+            )}
+
+            {!eventsLoading && !eventsError && events.length > 0 && (
+              <ol className="incident-timeline-list">
+                {pagedEvents.map((event) => (
+                  <li className="incident-timeline-item" key={event.id}>
+                    <span className="incident-timeline-dot" aria-hidden="true" />
+                    <div className="incident-timeline-content">
+                      <div className="incident-timeline-top">
+                        <strong>{getEventLabel(event)}</strong>
+                        <time dateTime={event.createdAt}>
+                          {formatDate(event.createdAt)}
+                        </time>
+                      </div>
+
+                      {event.eventType === "STATUS_CHANGED" && (
+                        <p className="incident-timeline-change">
+                          {titleCase(event.oldStatus || "—")}
+                          <span aria-hidden="true">→</span>
+                          {titleCase(event.newStatus || "—")}
+                        </p>
+                      )}
+
+                      {event.eventType === "SEVERITY_CHANGED" && (
+                        <p className="incident-timeline-change">
+                          {event.oldSeverity || "—"}
+                          <span aria-hidden="true">→</span>
+                          {event.newSeverity || "—"}
+                        </p>
+                      )}
+
+                      {event.note && <p className="incident-timeline-note">{event.note}</p>}
+
+                      <span className="incident-timeline-actor">
+                        Oleh {event.actor?.username || "Sistem"}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+
+          {!eventsLoading && !eventsError && events.length > EVENT_PAGE_SIZE && (
+            <Pagination
+              page={safeEventsPage}
+              totalPages={eventsTotalPages}
+              totalItems={events.length}
+              pageSize={EVENT_PAGE_SIZE}
+              onPageChange={setEventsPage}
+              itemLabel="kejadian"
+            />
+          )}
+        </section>
+      </div>
 
       <section className="panel-surface target-detail-section">
         <div className="panel-header">
@@ -346,132 +467,84 @@ function IncidentDetail({
         )}
       </section>
 
-      <section className="panel-surface target-detail-section">
-        <div className="panel-header">
-          <div>
-            <h2>Timeline Penanganan</h2>
-            <p>Riwayat perubahan status, prioritas, dan catatan insiden.</p>
-          </div>
-          <span className="source-chip">
-            {eventsLoading ? "Memuat..." : `${events.length} kejadian`}
-          </span>
-        </div>
-
-        <div className="incident-timeline target-detail-timeline">
-          {eventsLoading && (
-            <div className="incident-timeline-empty">Memuat riwayat perubahan...</div>
-          )}
-
-          {!eventsLoading && eventsError && (
-            <div className="incident-timeline-empty error">{eventsError}</div>
-          )}
-
-          {!eventsLoading && !eventsError && events.length === 0 && (
-            <div className="incident-timeline-empty">
-              Belum ada riwayat perubahan untuk insiden ini.
+      {handlingOpen && (
+        <div
+          className="modal-overlay"
+          role="presentation"
+          onClick={closeHandlingDialog}
+        >
+          <section
+            className="modal-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="incident-handling-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="detail-drawer-header">
+              <div>
+                <h2 id="incident-handling-title">Penanganan Insiden</h2>
+                <p>Perbarui status atau tambahkan catatan penanganan.</p>
+              </div>
+              <button
+                type="button"
+                className="detail-close-button"
+                onClick={closeHandlingDialog}
+                disabled={saving}
+                aria-label="Tutup dialog penanganan"
+              >
+                <X size={18} weight="regular" />
+              </button>
             </div>
-          )}
 
-          {!eventsLoading && !eventsError && events.length > 0 && (
-            <ol className="incident-timeline-list">
-              {pagedEvents.map((event) => (
-                <li className="incident-timeline-item" key={event.id}>
-                  <span className="incident-timeline-dot" aria-hidden="true" />
-                  <div className="incident-timeline-content">
-                    <div className="incident-timeline-top">
-                      <strong>{getEventLabel(event)}</strong>
-                      <time dateTime={event.createdAt}>
-                        {formatDate(event.createdAt)}
-                      </time>
-                    </div>
+            <div className="detail-form">
+              <label htmlFor="incident-status">
+                Ubah Status / Tambah Penanganan
+                <select
+                  id="incident-status"
+                  value={selectedStatus}
+                  onChange={(event) => setSelectedStatus(event.target.value)}
+                >
+                  {getAvailableStatuses(incident.apiStatus).map((statusOption) => (
+                    <option key={statusOption} value={titleCase(statusOption)}>
+                      {titleCase(statusOption)}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
-                    {event.eventType === "STATUS_CHANGED" && (
-                      <p className="incident-timeline-change">
-                        {titleCase(event.oldStatus || "—")}
-                        <span aria-hidden="true">→</span>
-                        {titleCase(event.newStatus || "—")}
-                      </p>
-                    )}
+              <label htmlFor="incident-note">
+                Catatan Penanganan
+                <textarea
+                  id="incident-note"
+                  placeholder="Tambahkan catatan pemeriksaan..."
+                  rows={3}
+                  value={selectedNote}
+                  onChange={(event) => setSelectedNote(event.target.value)}
+                />
+              </label>
 
-                    {event.eventType === "SEVERITY_CHANGED" && (
-                      <p className="incident-timeline-change">
-                        {event.oldSeverity || "—"}
-                        <span aria-hidden="true">→</span>
-                        {event.newSeverity || "—"}
-                      </p>
-                    )}
-
-                    {event.note && <p className="incident-timeline-note">{event.note}</p>}
-
-                    <span className="incident-timeline-actor">
-                      Oleh {event.actor?.username || "Sistem"}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
+              <div className="detail-modal-actions">
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={closeHandlingDialog}
+                  disabled={saving}
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={handleSave}
+                  disabled={saving}
+                >
+                  {saving ? "Menyimpan..." : "Simpan Penanganan"}
+                </button>
+              </div>
+            </div>
+          </section>
         </div>
-
-        {!eventsLoading && !eventsError && events.length > EVENT_PAGE_SIZE && (
-          <Pagination
-            page={safeEventsPage}
-            totalPages={eventsTotalPages}
-            totalItems={events.length}
-            pageSize={EVENT_PAGE_SIZE}
-            onPageChange={setEventsPage}
-            itemLabel="kejadian"
-          />
-        )}
-      </section>
-
-      <section className="panel-surface target-detail-section">
-        <div className="panel-header">
-          <div>
-            <h2>Penanganan Insiden</h2>
-            <p>Perbarui status atau tambahkan catatan penanganan.</p>
-          </div>
-        </div>
-
-        <div className="detail-form">
-          <label htmlFor="incident-status">
-            Ubah Status / Tambah Penanganan
-            <select
-              id="incident-status"
-              value={selectedStatus}
-              onChange={(event) => setSelectedStatus(event.target.value)}
-            >
-              {getAvailableStatuses(incident.apiStatus).map((statusOption) => (
-                <option key={statusOption} value={titleCase(statusOption)}>
-                  {titleCase(statusOption)}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label htmlFor="incident-note">
-            Catatan Penanganan
-            <textarea
-              id="incident-note"
-              placeholder="Tambahkan catatan pemeriksaan..."
-              rows={3}
-              value={selectedNote}
-              onChange={(event) => setSelectedNote(event.target.value)}
-            />
-          </label>
-
-          <div className="detail-modal-actions">
-            <button
-              type="button"
-              className="primary-button"
-              onClick={handleSave}
-              disabled={saving}
-            >
-              {saving ? "Menyimpan..." : "Simpan Penanganan"}
-            </button>
-          </div>
-        </div>
-      </section>
+      )}
     </div>
   );
 }

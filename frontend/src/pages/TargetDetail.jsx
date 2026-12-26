@@ -17,6 +17,7 @@ import NetworkChart, { PhaseBreakdownPanel } from "../components/NetworkChart";
 import Pagination from "../components/Pagination";
 import { getMonitoringTargetById } from "../services/monitoringTargetService";
 import { getDetectionResultsPage } from "../services/detectionResultService";
+import { buildIncidentPath } from "../utils/routes";
 
 const RANGES = ["15m", "1h", "6h", "24h", "7d"];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -66,14 +67,19 @@ function TargetDetail({
   onDeleteTarget,
   onViewIncident,
 }) {
+  const baseTarget =
+    targets.find((item) => item.id === targetId || item.name === targetId) || null;
+  const apiTargetId =
+    baseTarget?.id || (targetId && UUID_RE.test(targetId) ? targetId : null);
+
   const [detailTarget, setDetailTarget] = useState(null);
   const [detailLoading, setDetailLoading] = useState(
-    () => Boolean(targetId && UUID_RE.test(targetId)),
+    () => Boolean(apiTargetId && UUID_RE.test(apiTargetId)),
   );
   const [detailError, setDetailError] = useState("");
   const [detectionResults, setDetectionResults] = useState(null);
   const [detectionsLoading, setDetectionsLoading] = useState(
-    () => Boolean(targetId && UUID_RE.test(targetId)),
+    () => Boolean(apiTargetId && UUID_RE.test(apiTargetId)),
   );
   const [detectionsError, setDetectionsError] = useState("");
   const [detectionPage, setDetectionPage] = useState(1);
@@ -94,16 +100,15 @@ function TargetDetail({
   const [editForm, setEditForm] = useState({});
   const [saving, setSaving] = useState(false);
 
-  const baseTarget = targets.find((item) => item.id === targetId) || null;
   const target = baseTarget
     ? { ...baseTarget, ...(detailTarget || {}) }
     : detailTarget;
 
   useEffect(() => {
-    if (!targetId || !UUID_RE.test(targetId)) return undefined;
+    if (!apiTargetId || !UUID_RE.test(apiTargetId)) return undefined;
 
     let active = true;
-    getMonitoringTargetById(targetId)
+    getMonitoringTargetById(apiTargetId)
       .then((result) => {
         if (!active) return;
         setDetailTarget(result);
@@ -124,13 +129,13 @@ function TargetDetail({
     return () => {
       active = false;
     };
-  }, [targetId, reloadToken]);
+  }, [apiTargetId, reloadToken]);
 
   useEffect(() => {
-    if (!targetId || !UUID_RE.test(targetId)) return undefined;
+    if (!apiTargetId || !UUID_RE.test(apiTargetId)) return undefined;
 
     let active = true;
-    getDetectionResultsPage({ targetId }, detectionPage, DETECTION_PAGE_SIZE)
+    getDetectionResultsPage({ targetId: apiTargetId }, detectionPage, DETECTION_PAGE_SIZE)
       .then((result) => {
         if (!active) return;
         setDetectionResults(result.items);
@@ -153,7 +158,7 @@ function TargetDetail({
     return () => {
       active = false;
     };
-  }, [targetId, detectionPage, reloadToken]);
+  }, [apiTargetId, detectionPage, reloadToken]);
 
   const handleDetectionPageChange = (nextPage) => {
     setDetectionPage(nextPage);
@@ -543,7 +548,24 @@ function TargetDetail({
 
         <div className="stream-list target-detail-list">
           {pagedIncidents.map((incident) => (
-            <article className="stream-item" key={incident.id}>
+            <a
+              className="stream-item stream-item-link"
+              key={incident.id}
+              href={buildIncidentPath(incident, target)}
+              onClick={(event) => {
+                if (
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                ) {
+                  return;
+                }
+                event.preventDefault();
+                onViewIncident?.(incident);
+              }}
+            >
               <div className={`stream-icon ${incident.priority.toLowerCase()}`}>
                 <Warning size={18} weight="regular" />
               </div>
@@ -570,17 +592,7 @@ function TargetDetail({
                   <span>{incident.created}</span>
                 </div>
               </div>
-
-              <button
-                type="button"
-                className="table-action"
-                title="Buka halaman detail insiden"
-                aria-label={`Detail ${incident.id}`}
-                onClick={() => onViewIncident?.(incident)}
-              >
-                <Warning size={17} weight="regular" />
-              </button>
-            </article>
+            </a>
           ))}
 
           {targetIncidents.length === 0 && (

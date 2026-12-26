@@ -10,8 +10,7 @@ const DEMO_PREFIX = "moneta-demo-v1:";
 
 // Disamakan dengan default di ai-service/inference/config.py
 const MODEL_NAME = "moneta-probe-anomaly-detector";
-const MODEL_VERSION = "probe-if-1.0.0";
-
+const MODEL_VERSION = "probe-if-2.0.0";
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;

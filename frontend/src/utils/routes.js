@@ -23,7 +23,7 @@ export function getPagePath(page) {
 export function buildTargetPath(targetOrKey) {
   const key =
     targetOrKey && typeof targetOrKey === "object"
-      ? targetOrKey.name || targetOrKey.id
+      ? targetOrKey.id || targetOrKey.name
       : targetOrKey;
   return `${PAGE_PATHS.targets}/${encodeURIComponent(key || "")}`;
 }
@@ -31,7 +31,7 @@ export function buildTargetPath(targetOrKey) {
 export function buildIncidentPath(incidentOrKey, targetOrKey) {
   const key =
     incidentOrKey && typeof incidentOrKey === "object"
-      ? incidentOrKey.title || incidentOrKey.id
+      ? incidentOrKey.id || incidentOrKey.title
       : incidentOrKey;
   if (targetOrKey) {
     return `${buildTargetPath(targetOrKey)}/${encodeURIComponent("incidents")}/${encodeURIComponent(key || "")}`;

@@ -274,6 +274,10 @@ API ini menyediakan fitur:
       url: "http://localhost:3000",
       description: "Local development",
     },
+    {
+      url: "https://moneta.akmalsn.my.id",
+      description: "Production",
+    },
   ],
 
   tags: [

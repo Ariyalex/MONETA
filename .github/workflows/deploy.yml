@@ -1,0 +1,88 @@
+name: CI/CD MONETA
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+concurrency:
+  group: moneta-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # CI: cek apakah semua image bisa di-build (di komputer milik GitHub)
+  ci:
+    runs-on: ubuntu-latest
+    # Nilai palsu khusus tes build, bukan password asli
+    env:
+      POSTGRES_USER: ci
+      POSTGRES_PASSWORD: ci_password_123
+      POSTGRES_DB: ci
+      JWT_SECRET: ci_dummy_jwt_secret_minimal_32_karakter
+      AI_API_KEY: ci_dummy_api_key
+      AI_SERVICE_TOKEN: ci_dummy_token_minimal_32_karakter_xx
+      SEED_ADMIN_PASSWORD: ci_admin_password
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Tes AI service
+        working-directory: ai-service
+        run: |
+          pip install -r requirements-dev.txt
+          python -m pytest -q
+
+      - name: Siapkan .env untuk tes
+        run: cp .env.example .env
+
+      - name: Cek file compose
+        run: docker compose config --quiet
+
+      - name: Build semua service
+        run: docker compose build
+
+  # CD: deploy ke server Ubuntu, hanya saat push dan CI berhasil
+  deploy:
+    needs: ci
+    if: github.event_name == 'push'
+    runs-on: self-hosted
+    env:
+      APP_DIR: /home/ubuntu/MONETA
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Salin kode terbaru (.env dan target monitoring tidak ditimpa)
+        run: rsync -rl --exclude .git --exclude .env --exclude monitoring/targets ./ "$APP_DIR/"
+
+      - name: Build image
+        run: cd "$APP_DIR" && docker compose -p moneta build
+
+      - name: Reset node_modules backend
+        run: |
+          cd "$APP_DIR"
+          docker compose -p moneta rm -sf backend
+          docker volume rm moneta_backend_node_modules || true
+
+      - name: Migrasi database
+        run: |
+          cd "$APP_DIR"
+          docker compose -p moneta up -d --wait postgres
+          docker compose -p moneta run --rm --no-deps backend npm run db:generate
+          docker compose -p moneta run --rm --no-deps backend npm run db:migrate:deploy
+
+      - name: Jalankan
+        run: cd "$APP_DIR" && docker compose -p moneta up -d --force-recreate --wait --wait-timeout 300
+
+      - name: Cek website
+        run: curl -fsS http://127.0.0.1:8080 > /dev/null
+
+      - name: Status dan log
+        if: always()
+        run: |
+          cd "$APP_DIR"
+          docker compose -p moneta ps
+          docker compose -p moneta logs --tail=50

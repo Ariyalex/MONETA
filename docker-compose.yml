@@ -3,7 +3,7 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     ports:
-      - 5433:5432
+      - "127.0.0.1:5433:5432"
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -37,6 +37,8 @@ services:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/targets:/etc/prometheus/targets:ro
       - promdata:/prometheus
+      - /var/www/certbot:/var/www/certbot:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
     depends_on: [blackbox]
     networks: [moneta-net]
 
@@ -44,7 +46,7 @@ services:
     build: ./ai-service
     restart: unless-stopped
     ports:
-      - "8000:8000" # /predict model LUFlow + /docs (endpoint selain /health wajib X-API-Key)
+      - "127.0.0.1:8000:8000" # /predict model LUFlow + /docs (endpoint selain /health wajib X-API-Key)
     environment:
       PROMETHEUS_URL: http://prometheus:9090
       BACKEND_URL: http://backend:3000
@@ -69,7 +71,7 @@ services:
     container_name: moneta-backend
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       NODE_ENV: development
       PORT: 3000
@@ -79,7 +81,7 @@ services:
       # Token yang diterima backend dari ai-service di /api/internal/ai/* (min. 32 karakter)
       AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?set AI_SERVICE_TOKEN in .env}
       AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-service:8000}
-      FRONTEND_ORIGIN: http://localhost:80
+      FRONTEND_ORIGIN: https://moneta.akmalsn.my.id
       PROMETHEUS_URL: http://prometheus:9090
       PROMETHEUS_TIMEOUT_MS: 10000
       TARGETS_DIR: /app/targets
@@ -104,7 +106,7 @@ services:
     build: ./frontend
     restart: unless-stopped
     ports:
-      - "80:80"
+      - "127.0.0.1:8080:80"
     depends_on:
       backend:
         condition: service_healthy

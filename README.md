@@ -330,29 +330,19 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 
 Use separate values for `JWT_SECRET`, `AI_API_KEY`, and `AI_SERVICE_TOKEN`. Never commit the real `.env` file.
 
-### 3. Initialize the database
-
-Start PostgreSQL:
-
-```bash
-docker compose up -d postgres
-```
-
-Generate the Prisma client, apply migrations, and create the initial administrator:
-
-```bash
-docker compose run --rm --no-deps backend npm run db:generate
-docker compose run --rm --no-deps backend npm run db:migrate:deploy
-docker compose run --rm --no-deps backend npm run db:seed
-```
-
-The seed command creates the administrator if the username does not already exist. It does not overwrite an existing user's password.
-
-### 4. Build and start the application
+### 3. Build and start the application
 
 ```bash
 docker compose up --build -d
 ```
+
+On startup, the backend container waits until PostgreSQL is accepting TCP connections and automatically runs `npm run db:setup`:
+
+1. `db:generate` — generates the Prisma client.
+2. `db:migrate:deploy` — applies all pending Prisma migrations.
+3. `db:seed` — creates the initial administrator account if the username does not already exist (does not overwrite an existing user's password).
+
+On a fresh PostgreSQL volume, `postgres` also creates `POSTGRES_DB` and the dedicated `moneta_test` database via `docker/postgres/01-create-test-db.sql`.
 
 The default Compose file is configured for development/demo use: the backend runs from the `dev` Dockerfile target with `NODE_ENV=development`. The production stages are defined in the backend and frontend Dockerfiles, but a production deployment should use a production-specific Compose configuration, production secrets, HTTPS termination, and an explicit migration step.
 
@@ -363,7 +353,13 @@ docker compose ps
 docker compose logs -f backend ai-service
 ```
 
-### 5. Open the application
+If you ever need to run the database setup commands manually:
+
+```bash
+docker compose run --rm --no-deps backend npm run db:setup
+```
+
+### 4. Open the application
 
 | Service | URL | Notes |
 |---|---|---|
@@ -413,7 +409,7 @@ Run the backend test suite inside Docker using the test database URL configured 
 docker compose run --rm --no-deps backend sh -c 'NODE_ENV=test DATABASE_URL="$TEST_DATABASE_URL" npm test -- --reporter=verbose'
 ```
 
-The Compose file points `TEST_DATABASE_URL` to a separate database named `moneta_test`, but the PostgreSQL image only creates the database specified by `POSTGRES_DB` during first initialization. Create the test database once, then apply the Prisma migrations to it before running the suite:
+The Compose file points `TEST_DATABASE_URL` to a separate database named `moneta_test`. Fresh PostgreSQL volumes create it automatically via `docker/postgres/01-create-test-db.sql`. If you are using an older volume created before that script existed, create it once manually, then apply the Prisma migrations to it before running the suite:
 
 ```bash
 # Create the dedicated test database (run once; uses POSTGRES_USER from the container environment).

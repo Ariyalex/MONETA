@@ -14,7 +14,7 @@ RUN npm ci
 FROM deps AS dev
 ENV NODE_ENV=development
 COPY . .
-CMD ["sh", "-c", "npx prisma generate --config prisma7.config.ts && npm run dev"]
+CMD ["sh", "-c", "npm run db:setup && npm run dev"]
 
 # generate prisma client dan compile typescript
 FROM deps AS build
@@ -23,10 +23,10 @@ RUN DATABASE_URL="postgresql://build:build@127.0.0.1:5432/build" \
     npx prisma generate --config prisma7.config.ts
 RUN npm run build
 
-# database migration
+# database migration & seed
 FROM deps AS migrate
 COPY . .
-CMD ["npx", "prisma", "migrate", "deploy", "--config", "prisma7.config.ts"]
+CMD ["sh", "-c", "npm run db:setup"]
 
 # production dependency
 FROM base AS prod-deps

@@ -23,7 +23,10 @@ function Login({ onLogin, error, loading }) {
   return (
     <main className="auth-page">
       <div className="auth-shell">
-        <section className="auth-showcase" aria-label="Ringkasan platform MONETA">
+        <section
+          className="auth-showcase"
+          aria-label="Ringkasan platform MONETA"
+        >
           <a className="auth-logo" href="/" aria-label="MONETA">
             <span className="auth-logo-mark">
               <Pulse size={18} weight="bold" />
@@ -34,14 +37,16 @@ function Login({ onLogin, error, loading }) {
           <div className="auth-showcase-copy">
             <h1>Pemantauan jaringan dan deteksi anomali dalam satu konsol.</h1>
             <p>
-              Pantau latensi probe HTTP, ICMP, dan TCP dari Prometheus serta tinjau
-              indikasi gangguan jaringan secara terstruktur.
+              Pantau latensi probe HTTP, ICMP, dan TCP dari Prometheus serta
+              tinjau indikasi gangguan jaringan secara terstruktur.
             </p>
           </div>
 
           <div className="auth-showcase-footer">
             <ShieldCheck size={16} weight="regular" />
-            <span>Autentikasi sesi terlindungi melalui cookie HttpOnly backend</span>
+            <span>
+              Autentikasi sesi terlindungi melalui cookie HttpOnly backend
+            </span>
           </div>
         </section>
 
@@ -105,7 +110,11 @@ function Login({ onLogin, error, loading }) {
                     className="auth-password-toggle"
                     type="button"
                     onClick={() => setShowPassword((visible) => !visible)}
-                    aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+                    aria-label={
+                      showPassword
+                        ? "Sembunyikan password"
+                        : "Tampilkan password"
+                    }
                     aria-pressed={showPassword}
                     disabled={loading}
                   >
@@ -123,6 +132,15 @@ function Login({ onLogin, error, loading }) {
                 )}
               </button>
             </form>
+
+            <div className="auth-form-description">
+              <h3>Akun Percobaan</h3>
+              <p>
+                Username: admin
+                <br />
+                Password: admin123456789
+              </p>
+            </div>
           </div>
 
           <footer className="auth-panel-footer">
